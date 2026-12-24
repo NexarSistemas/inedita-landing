@@ -138,3 +138,27 @@ flujo y evitar reasignar rutas de imágenes en paralelo desde otros clientes.
   bucket y las respuestas de PostgREST ante escrituras rechazadas o sin filas.
   Ejecutar allí la prueba SQL de esta fase con `psql -v ON_ERROR_STOP=1`
   tras aplicar las migraciones en esa instancia.
+
+## Fase 4 · productos destacados y contenido editable
+
+En /admin/#productos se gestionan los productos destacados. La lectura pública
+por RLS requiere estado publicado y visibilidad habilitada. Los enlaces requieren
+HTTPS, un subdominio de mitiendanube.com y una barra después del dominio.
+
+Los productos reutilizan el bucket y las validaciones de imagen de promociones.
+Cada carga usa un UUID nuevo bajo products/. El esquema de productos sólo limita
+la longitud de image_path. La aplicación genera las rutas únicas y reserva la
+limpieza automática para las rutas de productos que siguen ese formato. Conserva
+las imágenes con referencias en cualquiera de las dos tablas. La imagen es
+pública desde la carga, incluso para un producto en borrador.
+
+En /admin/#contenido se editan los cinco campos permitidos. Las migraciones
+crean la tabla vacía. El primer guardado inicializa la fila de esa clave fija.
+El esquema guarda una sola versión por clave. Guardar un borrador reemplaza el
+valor anterior y lo retira de la lectura pública, al igual que desactivar.
+Publicar hace que el texto guardado quede disponible por RLS. La landing
+todavía usa sus propios textos.
+
+Ejecutar node --test tests/featured-content.test.mjs para validar los datos
+del formulario y node --test tests/promotion-data.test.mjs para comprobar la
+lógica compartida con promociones.
