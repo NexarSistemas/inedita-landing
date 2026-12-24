@@ -25,7 +25,8 @@ insert into public.landing_site_content (content_key, value, status, is_active) 
   ('hero_description', 'hidden', 'published', false),
   ('location_address', 'draft', 'draft', true);
 
--- Simula una política permisiva compartida. Se revierte con el resto de la prueba.
+-- Simula una política permisiva adicional de Storage en el proyecto aislado.
+-- Comprueba que las guardas protegen landing-images sin bloquear otros buckets.
 insert into storage.buckets (id, name) values ('landing-test-other', 'landing-test-other');
 create policy landing_test_legacy_storage on storage.objects for all to public
   using (true) with check (true);

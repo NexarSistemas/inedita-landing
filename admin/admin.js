@@ -160,10 +160,10 @@
 
   async function start() {
     try {
-      const { supabaseUrl, supabasePublishableKey } = await import('./config.js');
+      const { supabaseUrl, supabasePublishableKey, adminAuthStorageKey } = await import('./config.js');
       client = window.supabase.createClient(supabaseUrl, supabasePublishableKey, {
         auth: {
-          storageKey: 'inedita-landing-admin-auth',
+          storageKey: adminAuthStorageKey,
           detectSessionInUrl: false,
         },
       });
