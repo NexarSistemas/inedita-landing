@@ -55,6 +55,66 @@
       <section class="card section" aria-labelledby="section-title">
         <h1 id="section-title" tabindex="-1"></h1>
         <p id="section-detail"></p>
+        <div id="promotions" hidden>
+          <p id="promotions-status" role="status"></p>
+          <p class="error" id="promotions-error" role="alert"></p>
+          <p class="error" id="promotions-warning" role="status"></p>
+          <div class="promotion-actions" id="promotions-actions">
+            <button class="button" id="new-promotion" type="button" disabled>Nueva promoción</button>
+            <button class="button secondary" id="reload-promotions" type="button">Actualizar listado</button>
+          </div>
+          <ul class="promotion-list" id="promotion-list" aria-label="Promociones"></ul>
+
+          <form method="post" id="promotion-form" aria-labelledby="promotion-form-title" hidden>
+            <h2 id="promotion-form-title" tabindex="-1"></h2>
+            <fieldset id="promotion-fields">
+              <label for="promotion-title">Título</label>
+              <input id="promotion-title" name="title" required maxlength="160">
+              <label for="promotion-description">Descripción</label>
+              <textarea id="promotion-description" name="description" required maxlength="2000" rows="4"></textarea>
+
+              <div class="promotion-grid">
+                <div>
+                  <label for="promotion-state">Estado</label>
+                  <select id="promotion-state" name="status">
+                    <option value="draft">Borrador</option>
+                    <option value="published">Publicada</option>
+                    <option value="paused">Pausada</option>
+                  </select>
+                </div>
+                <label>Orden
+                  <input name="sort_order" type="number" required min="0" max="2147483647" step="1" aria-describedby="promotion-order-help">
+                </label>
+              </div>
+              <small id="promotion-order-help">Los números más bajos aparecen primero.</small>
+
+              <div class="promotion-grid" aria-describedby="promotion-date-help">
+                <label>Inicio
+                  <input name="starts_at" type="datetime-local" aria-describedby="promotion-date-help">
+                </label>
+                <label>Vencimiento
+                  <input name="ends_at" type="datetime-local" aria-describedby="promotion-date-help">
+                </label>
+              </div>
+              <small id="promotion-date-help">Hora de San Juan, Argentina. Las fechas son opcionales.</small>
+
+              <label for="promotion-image">Imagen</label>
+              <small id="promotion-image-help">JPG, PNG o WebP, hasta 5 MiB. Al guardar, la imagen se vuelve pública desde su carga, incluso si la promoción queda en borrador.</small>
+              <input id="promotion-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="promotion-image-help promotion-image-error">
+              <p class="error" id="promotion-image-error" role="alert"></p>
+              <img id="promotion-preview" class="promotion-preview" alt="">
+              <div>
+                <button class="button secondary" id="remove-promotion-image" type="button">Quitar imagen</button>
+              </div>
+              <label for="promotion-image-alt">Texto alternativo (opcional)</label>
+              <input id="promotion-image-alt" name="image_alt" maxlength="250">
+              <div class="promotion-actions">
+                <button class="button" type="submit">Guardar promoción</button>
+                <button class="button secondary" id="cancel-promotion" type="button">Cancelar</button>
+              </div>
+            </fieldset>
+          </form>
+        </div>
       </section>
     </div>
   </main>

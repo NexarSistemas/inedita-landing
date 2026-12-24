@@ -89,3 +89,52 @@ reales de Storage y del trigger de Fidelización siguen pendientes.
 Para revertir sólo la fase 2, retirar el acceso estático y versionar una
 migración compensatoria con
 `drop function public.landing_admin_authorized();`. La fase 1 se conserva.
+
+## Fase 3 · promociones e imágenes
+
+En `/admin/#promociones`, el administrador puede crear, editar y eliminar
+promociones. Las fechas opcionales se muestran y se ingresan con la hora de
+San Juan (`America/Argentina/San_Juan`). La base conserva `timestamptz`. Los
+registros publicados y activos se muestran como programados antes del inicio,
+vigentes desde el inicio inclusive y vencidos desde el vencimiento inclusive.
+Los borradores y las promociones pausadas conservan su estado fuera de ese
+intervalo. Las promociones publicadas con `is_active = false` aparecen como
+pausadas y se reactivan al volver a publicarlas.
+
+La migración incremental `*_landing_promotion_images.sql` agrega
+`image_path` e `image_alt` opcionales a `landing_promotions`. Cada ruta es
+única y usa un UUID bajo `promotions/`. El texto alternativo es opcional y
+requiere una imagen. El administrador reutiliza las políticas existentes y
+el bucket público `landing-images`. Al guardar, el archivo se vuelve público
+desde la carga, incluso si la promoción queda en borrador.
+
+El panel sube la imagen nueva con una ruta única y guarda la fila antes de
+retirar la anterior. Una edición o eliminación comprueba la revisión de la
+fila para evitar sobrescribir cambios simultáneos. Antes de borrar un objeto,
+el panel consulta referencias en promociones y productos. Storage y Postgres
+se operan con solicitudes separadas. Si se pierde la confirmación, falla la
+limpieza o se interrumpe la sesión, puede quedar un objeto público sin
+referencias. Para limpiar esos objetos, comprobar primero sus referencias y
+que no haya cargas en curso. Reservar las rutas de `promotions/` para este
+flujo y evitar reasignar rutas de imágenes en paralelo desde otros clientes.
+
+### Validación focalizada
+
+- `node --test tests/promotion-data.test.mjs` verifica fechas, límites de
+  vigencia, reglas del formulario y las firmas y el tamaño de los archivos.
+- En PostgreSQL embebido (PGlite), se ejecutó `landing_promotion_images.sql`
+  contra las tres migraciones con roles y tablas de infraestructura de prueba.
+  Se verificaron el CRUD administrativo, la visibilidad anónima y el rechazo
+  de escrituras para un usuario común, las restricciones de imagen y la
+  compatibilidad con filas anteriores a la migración.
+- En Chromium con el SDK real y respuestas de Supabase simuladas, se probaron
+  el acceso denegado, los formularios a 1440 y 360 px, la hora de San Juan
+  en un navegador con otra zona horaria, los cinco estados efectivos, las
+  vistas previas y el flujo de carga, reemplazo y eliminación. Se cubrieron
+  tipo y tamaño rechazados, cancelación, conflictos y fallos parciales.
+- Queda pendiente repetir el flujo completo en una instancia descartable de
+  Supabase con sesiones de prueba. En particular, verificar los permisos de
+  Storage, la descarga pública desde la carga, los límites efectivos del
+  bucket y las respuestas de PostgREST ante escrituras rechazadas o sin filas.
+  Ejecutar allí la prueba SQL de esta fase con `psql -v ON_ERROR_STOP=1`
+  tras aplicar las migraciones en esa instancia.
