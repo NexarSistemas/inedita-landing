@@ -1,5 +1,7 @@
 import { supabaseUrl, supabasePublishableKey } from '../admin/config.js';
 import { isTiendanubeUrl } from './channels.js';
+import { isLandingImagePath } from './image-path.js';
+import { watchPromotions } from './public-promotions.js';
 
 const sdkUrl = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
 const sdkIntegrity = 'sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p';
@@ -37,12 +39,8 @@ async function publicRows(client, table, columns, signal, ordered = false) {
   }
 }
 
-function publicImage(images, path, alt) {
-  // Storage recibe una ruta relativa sin codificar, incluso para objetos antiguos.
-  if (typeof path !== 'string' || path.length > 512 ||
-      !/\.(?:jpe?g|png|webp)$/i.test(path) ||
-      !path.split('/').every((part) => /^[\p{L}\p{M}\p{N} ._()-]+$/u.test(part) &&
-        part === part.trim() && part !== '.' && part !== '..')) return null;
+function publicImage(images, directory, path, alt) {
+  if (!isLandingImagePath(path, directory)) return null;
 
   const img = document.createElement('img');
   img.alt = alt;
@@ -64,22 +62,10 @@ function renderText(rows) {
   }
 }
 
-function dateBound(value, unbounded) {
-  if (value === null) return unbounded;
-  return typeof value === 'string' ? Date.parse(value) : NaN;
-}
-
 function renderPromotions(rows, images) {
-  const now = Date.now();
   const articles = [];
   for (const row of rows) {
     if (!isText(row.title, 160) || !isText(row.description, 2000)) continue;
-
-    // RLS determina la vigencia en el servidor. Descartar fechas inválidas o
-    // promociones fuera de vigencia al momento de dibujar la sección.
-    const start = dateBound(row.starts_at, -Infinity);
-    const end = dateBound(row.ends_at, Infinity);
-    if (!(start <= now && now < end)) continue;
 
     const article = document.createElement('article');
     article.className = 'promotion';
@@ -87,16 +73,15 @@ function renderPromotions(rows, images) {
     heading.textContent = row.title;
     const description = document.createElement('p');
     description.textContent = row.description;
-    const image = publicImage(images, row.image_path, isText(row.image_alt, 250) ? row.image_alt : '');
+    const image = publicImage(images, 'promotions', row.image_path, isText(row.image_alt, 250) ? row.image_alt : '');
 
     article.append(heading, description);
     if (image) article.append(image);
     articles.push(article);
   }
 
-  if (!articles.length) return;
   document.querySelector('#contenido-promociones').replaceChildren(...articles);
-  document.querySelector('#promociones').hidden = false;
+  document.querySelector('#promociones').hidden = articles.length === 0;
 }
 
 function renderProducts(rows, images) {
@@ -113,7 +98,7 @@ function renderProducts(rows, images) {
     const figure = document.createElement('figure');
     const photo = document.createElement('div');
     photo.className = 'store-photo';
-    const image = publicImage(images, row.image_path, '');
+    const image = publicImage(images, 'products', row.image_path, '');
     if (image) photo.append(image);
 
     const caption = document.createElement('figcaption');
@@ -150,9 +135,7 @@ export async function loadLandingContent() {
     await Promise.allSettled([
       publicRows(client, 'landing_site_content', 'content_key,value,status,is_active', signal)
         .then(renderText),
-      publicRows(client, 'landing_promotions',
-        'title,description,image_path,image_alt,starts_at,ends_at,status,is_active', signal, true)
-        .then((rows) => renderPromotions(rows, images)),
+      watchPromotions(client, (rows) => renderPromotions(rows, images), signal),
       publicRows(client, 'landing_featured_products',
         'title,tiendanube_url,image_path,status,is_active', signal, true)
         .then((rows) => renderProducts(rows, images)),

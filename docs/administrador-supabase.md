@@ -9,8 +9,9 @@ Confirmar el ID de destino y revisar el historial y el catálogo antes de aplica
 1. `20261224015802_landing_admin_schema.sql` crea las cuatro tablas, las funciones privadas, RLS y el bucket `landing-images`.
 2. `20261224021506_landing_admin_login.sql` agrega la RPC, que depende de la función privada de la primera migración.
 3. `20261224023000_landing_promotion_images.sql` agrega las columnas anulables y las restricciones de imágenes en promociones.
+4. `20261224034141_landing_admin_integridad_funcional.sql` valida rutas de imágenes, incorpora la consulta de promociones con hora de la base y separa los borradores de contenido.
 
-Cada archivo se aplica en su propia transacción. Ante una colisión o un fallo, revisar el historial y los objetos existentes antes de reanudar. Habilitar el frontend dinámico después de confirmar las tres migraciones.
+Cada archivo se aplica en su propia transacción. Ante una colisión o un fallo, revisar el historial y los objetos existentes antes de reanudar. Coordinar el frontend y la migración de la fase 6A.2 con el panel cerrado a ediciones. La versión nueva usa las RPC de la migración y las versiones anteriores del panel pierden el permiso de escritura directa de contenido.
 
 ## Acceso y configuración
 
@@ -97,6 +98,8 @@ migración compensatoria con
 
 ## Fase 3 · promociones e imágenes
 
+El flujo de imágenes vigente se describe en la fase 6A.2.
+
 En `/admin/#promociones`, el administrador puede crear, editar y eliminar
 promociones. Las fechas opcionales se muestran y se ingresan con la hora de
 San Juan (`America/Argentina/San_Juan`). La base conserva `timestamptz`. Los
@@ -146,6 +149,8 @@ flujo y evitar reasignar rutas de imágenes en paralelo desde otros clientes.
 
 ## Fase 4 · productos destacados y contenido editable
 
+El flujo vigente de imágenes y borradores se describe en la fase 6A.2.
+
 En /admin/#productos se gestionan los productos destacados. La lectura pública
 por RLS requiere estado publicado y visibilidad habilitada. Los enlaces requieren
 HTTPS, un subdominio de mitiendanube.com y una barra después del dominio.
@@ -169,6 +174,8 @@ del formulario y node --test tests/promotion-data.test.mjs para comprobar la
 lógica compartida con promociones.
 
 ## Fase 5 · lectura pública en la landing
+
+La fase 6A.2 actualiza la lectura de promociones durante la sesión.
 
 La página carga el HTML original primero. Consulta las tres tablas en paralelo
 con el SDK fijado en el administrador, la clave publicable y un cliente sin
@@ -215,3 +222,100 @@ puede completar independientemente. La landing consulta los datos al abrirse.
   comprobar su destino y disponibilidad en Tiendanube. Las pruebas locales
   reprodujeron ambas rutas y usaron enlaces de ejemplo.
 - Mantener `noindex,nofollow` hasta contar con autorización comercial.
+
+
+## Fase 6A.2 · integridad funcional
+
+### Imágenes y reintentos
+
+- PostgreSQL, el panel y la landing aplican el mismo contrato de rutas para cada
+  recurso. Las promociones aceptan UUID v4 bajo `promotions/`. Los productos
+  admiten rutas relativas seguras anteriores, incluso compartidas. Una ruta
+  antigua inválida de producto se puede quitar o reemplazar y las ediciones
+  ajenas a la imagen siguen disponibles.
+- El panel genera rutas por archivo bajo `promotions/` o `products/` y carga con
+  `upsert: false`. Si la confirmación es ambigua, vuelve a leer el objeto por
+  la misma ruta y compara sus bytes antes de referenciarlo. Cada alta conserva
+  el mismo UUID de fila mientras se reintenta en el formulario. La inserción
+  puede crear la fila una sola vez. Una lectura por UUID permite distinguir la
+  fila ya guardada de una discrepancia. Las ediciones y las bajas usan
+  `updated_at` como precondición.
+- Si se pierde la respuesta del guardado, el panel conserva los datos del
+  intento pendiente. Si se abandona el formulario o se recarga el navegador,
+  revisar el listado antes de recrear el registro. Un objeto puede quedar
+  público aunque el guardado se cancele, falle o nunca se confirme.
+- El panel conserva los archivos al quitar, reemplazar o eliminar una
+  referencia. La limpieza posterior corresponde a una ventana técnica
+  autorizada en `xvjkwhrzkgxpqxrklpju`. Retirar clientes anteriores y pausar
+  cargas y escrituras desde todos los clientes antes de inventariar.
+  Respaldar el bucket y cruzar el inventario exacto de rutas con
+  `landing_promotions.image_path` y `landing_featured_products.image_path`,
+  incluidos todos los estados. Revisar también enlaces públicos usados fuera
+  de la aplicación. Mantener los escritores en pausa hasta terminar cualquier
+  borrado manual por la API de Storage, y conservar todo candidato dudoso.
+  Las políticas del bucket siguen vigentes, así que un cliente privilegiado
+  que borre archivos por su cuenta puede romper referencias.
+
+### Vigencia de promociones
+
+`landing_public_promotions()` devuelve en una sola respuesta la hora de la
+sentencia, las filas permitidas por RLS y la fecha del próximo inicio de una
+promoción publicada y activa. Esa fecha es el único dato que se revela de
+promociones futuras. La landing vuelve a consultar al recuperar visibilidad y
+al alcanzar un límite de inicio o vencimiento. También revalida cada cinco
+minutos mientras está visible para descubrir cambios de programación durante
+la sesión. Un reloj monotónico estima el tiempo transcurrido desde la muestra
+del servidor. La landing retira las promociones al alcanzar su límite de
+vigencia o si la actualización falla, y conserva el respaldo HTML existente.
+El panel sincroniza sus etiquetas de vigencia con la hora de la base.
+
+### Borradores y publicación
+
+Las cinco claves existentes se editan en el mismo panel. Guardar borrador
+actualiza sólo `landing_site_content_drafts`. Publicar escribe el texto en
+`landing_site_content` y consume el borrador en la misma transacción.
+Desactivar retira la publicación y conserva el borrador independiente. La
+RPC compara ambas versiones y serializa las operaciones por clave. Sus
+permisos y RLS limitan los borradores a administradores activos. Las publicaciones
+y los textos pausados anteriores se conservan. La migración copia las filas
+previas en estado `draft` a la tabla de borradores.
+
+### Reversión de esta fase
+
+Coordinar la reversión del frontend y del SQL con el panel cerrado a ediciones.
+Respaldar las dos tablas de contenido antes de ejecutar
+[`landing_admin_integridad_funcional.sql`](../supabase/rollback/landing_admin_integridad_funcional.sql).
+El esquema anterior tiene espacio para un texto por clave. La reversión
+rescata los borradores sin publicación y, si existen dos versiones, preserva
+la publicación y deja el borrador en el respaldo. Para revertir las fases
+anteriores, ejecutar primero esta reversión incremental. Las imágenes siguen
+el procedimiento técnico descrito arriba.
+
+### Validación de la fase
+
+- JavaScript con `node --test tests/*.test.mjs`, con simulaciones de respuestas
+  perdidas, reintentos, diferencias de versión y referencias de imágenes.
+- PostgreSQL aislado con infraestructura de prueba para Auth y Storage. Se
+  reutilizaron las tres suites SQL acreditadas en el esquema anterior y tras
+  revertir. Las suites de autorización y de promociones también se ejecutaron
+  con el esquema nuevo, junto con
+  [la suite de integridad](../supabase/tests/landing_admin_integridad_funcional.sql).
+  Se verificó la aplicación, la conservación de registros anteriores, la
+  reversión y la reaplicación. La suite original de seguridad de fase 1
+  comprueba permisos de escritura directa que esta fase sustituye por la RPC.
+  En PostgreSQL 17.12 con dos conexiones reales se verificaron el conflicto
+  de publicación ante un borrador concurrente, la unicidad de un alta en
+  paralelo, el rechazo de una edición con `updated_at` anterior y una
+  referencia de imagen creada mientras otra se eliminaba.
+- Chromium con SDK 2.121.0 y API simulada, en `/` y `/inedita-landing/`.
+  Se probó desfase de reloj, inicio, vencimiento, visibilidad, errores de API,
+  productos, contenido, borrador y publicación, y reintento de alta desde
+  el panel. Queda pendiente repetir la integración con Auth, PostgREST y
+  Storage reales en un Supabase descartable. El registro de imágenes de
+  contenedor de la CLI devolvió HTTP 403 en el entorno de prueba.
+
+Documentación de Supabase consultada para esta fase.
+[Funciones y permisos](https://supabase.com/docs/guides/database/functions) ·
+[RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) ·
+[Cargas y concurrencia en Storage](https://supabase.com/docs/guides/storage/uploads/standard-uploads) ·
+[Reintentos del SDK](https://supabase.com/docs/guides/api/automatic-retries-in-supabase-js).
