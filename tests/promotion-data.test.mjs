@@ -22,7 +22,7 @@ test('calcula los estados efectivos en ambos límites y respeta is_active', () =
   assert.equal(promotionStatus(row, starts), 'Vigente');
   assert.equal(promotionStatus(row, ends - 1), 'Vigente');
   assert.equal(promotionStatus(row, ends), 'Vencida');
-  assert.equal(promotionStatus({ ...row, is_active: false }, starts), 'Pausada');
+  assert.equal(promotionStatus({ ...row, is_active: false }, starts), 'Deshabilitada');
   assert.equal(promotionStatus({ ...row, status: 'paused' }, ends), 'Pausada');
   assert.equal(promotionStatus({ ...row, status: 'draft' }, ends), 'Borrador');
 });
@@ -30,7 +30,7 @@ test('calcula los estados efectivos en ambos límites y respeta is_active', () =
 test('normaliza los campos y valida orden, longitud y ventana temporal', () => {
   const fields = {
     title: ' Oferta ', description: ' Descripción ', status: 'published',
-    sort_order: '3', starts_at: '2027-05-18T10:00', ends_at: '2027-05-18T11:00',
+    is_active: 'on', sort_order: '3', starts_at: '2027-05-18T10:00', ends_at: '2027-05-18T11:00',
     image_alt: ' Texto ',
   };
   const original = { is_active: false };
@@ -40,6 +40,8 @@ test('normaliza los campos y valida orden, longitud y ventana temporal', () => {
     image_alt: 'Texto',
   });
   assert.equal(promotionPayload(fields, null, false).image_alt, null);
+  assert.equal(promotionPayload({ ...fields, is_active: undefined }, original, true).is_active, false);
+  assert.throws(() => promotionPayload({ ...fields, status: 'otro' }, null, false), /estado/);
   assert.throws(() => promotionPayload({ ...fields, title: ' ' }, null, false), /título/);
   assert.throws(() => promotionPayload({ ...fields, sort_order: '2147483648' }, null, false), /orden/);
   assert.throws(() => promotionPayload({ ...fields, ends_at: fields.starts_at }, null, false), /vencimiento/);

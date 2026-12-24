@@ -319,3 +319,40 @@ Documentación de Supabase consultada para esta fase.
 [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) ·
 [Cargas y concurrencia en Storage](https://supabase.com/docs/guides/storage/uploads/standard-uploads) ·
 [Reintentos del SDK](https://supabase.com/docs/guides/api/automatic-retries-in-supabase-js).
+
+## Productos, ubicación y acciones rápidas
+
+La sección **Productos destacados** se administra desde Productos y conserva
+las anclas de Colección. La imagen, el título, la categoría, el orden y la
+visibilidad se gestionan desde el panel. El enlace de compra es opcional.
+Las imágenes de las tarjetas originales se sirven desde `assets/img/` hasta
+que se quitan o reemplazan en el panel. Las otras imágenes usan el bucket
+existente.
+
+En Promociones y Productos, **Publicar** y **Despublicar** cambian
+solamente `status` y usan `updated_at` para detectar cambios concurrentes.
+En Promociones, la vigencia se calcula con la hora de la base y las fechas
+se editan en hora de San Juan. La visibilidad se controla por separado.
+
+Para editar **Cómo llegar**, usá el campo **Enlace de Google Maps** en
+Contenido. Guardar un borrador conserva la publicación activa. Desactivar
+retira el botón de la landing.
+
+### Orden de aplicación
+
+1. Confirmar que el esquema de las cinco migraciones originales esté presente.
+   En producción se ejecutaron manualmente y falta conciliar su historial.
+2. Tras la autorización correspondiente, ejecutar únicamente
+   [la migración incremental](../supabase/migrations/20261224140000_landing_productos_y_ubicacion.sql).
+   Agrega la categoría, registra una sola vez las tres tarjetas originales y
+   publica el enlace provisto. Si existe un producto con el mismo título
+   ignorando mayúsculas y espacios exteriores, conserva esa fila tal como
+   está. El alta inicial y el cambio de esquema se ejecutan en la misma
+   transacción.
+3. Tras confirmar la migración, publicar el frontend. La colección usa las
+   filas publicadas de la base. Si la lectura falla, las anclas siguen
+   disponibles y la colección queda sin tarjetas hasta la próxima carga.
+
+Pruebas focalizadas con `node --test tests/*.test.mjs` y
+[`landing_mejoras_panel.sql`](../supabase/tests/landing_mejoras_panel.sql)
+en una base descartable después de las migraciones.
