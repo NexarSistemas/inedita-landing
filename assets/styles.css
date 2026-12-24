@@ -415,3 +415,25 @@ dialog button {
   .cta, .circle { transition: none; }
   .circle:hover { transform: none; }
 }
+
+#promociones[hidden] { display: none; }
+#promociones[hidden] + #novedades { grid-column: 1 / -1; }
+
+[data-landing-content], .promotion, .store-product { overflow-wrap: anywhere; }
+[data-landing-content], .promotion p { white-space: pre-line; }
+
+.promotion img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  margin-top: .75rem;
+  object-fit: cover;
+}
+
+.store-products { margin-top: clamp(1.5rem, 4vw, 2.5rem); }
+.store-product { text-decoration: none; }
+.store-product:hover strong { text-decoration: underline; }
+
+.store-photo {
+  aspect-ratio: 4 / 5;
+  background: var(--linen);
+}

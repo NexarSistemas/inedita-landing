@@ -1,5 +1,4 @@
 import { channels } from './channels.js';
-import { listPromotions } from './promotions.js';
 
 const dialog = document.querySelector('#canal-pendiente');
 const dialogTitle = document.querySelector('#titulo-dialogo');
@@ -39,34 +38,5 @@ dialog.addEventListener('click', (event) => {
   }
 });
 
-async function renderPromotions() {
-  const promotions = await listPromotions();
-  if (promotions.length === 0) return;
-
-  const articles = promotions.map(({ title, description, isDemo }) => {
-    const article = document.createElement('article');
-    article.className = 'promotion';
-
-    if (isDemo) {
-      const badge = document.createElement('p');
-      badge.className = 'kicker';
-      badge.textContent = 'Demostración';
-      article.append(badge);
-    }
-
-    const heading = document.createElement('h3');
-    heading.textContent = title;
-    const detail = document.createElement('p');
-    detail.textContent = description;
-
-    article.append(heading, detail);
-    return article;
-  });
-
-  document.querySelector('#contenido-promociones').replaceChildren(...articles);
-}
-
-renderPromotions().catch((error) => {
-  // Se conserva el texto HTML si la fuente de promociones no está disponible.
-  console.error('No se pudieron cargar las promociones.', error);
-});
+// La navegación y los textos originales están disponibles mientras carga el contenido.
+import('./landing-content.js').then(({ loadLandingContent }) => loadLandingContent()).catch(() => {});
