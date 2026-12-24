@@ -10,8 +10,8 @@
   const sections = new Map([
     ['inicio', ['Inicio', 'Elegí una sección para abrir su espacio de administración.']],
     ['promociones', ['Promociones', 'Gestioná las publicaciones y su vigencia.']],
-    ['productos', ['Productos destacados', 'Gestioná los productos y sus enlaces a Tiendanube.']],
-    ['contenido', ['Contenido', 'Editá los textos de la portada, el local y los envíos.']],
+    ['productos', ['Productos destacados', 'Gestioná los productos que aparecen en la landing.']],
+    ['contenido', ['Contenido', 'Editá los textos de la landing y el enlace de Google Maps.']],
   ]);
 
   let client;

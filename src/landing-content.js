@@ -1,6 +1,7 @@
 import { supabaseUrl, supabasePublishableKey } from '../admin/config.js';
-import { isTiendanubeUrl } from './channels.js';
+import { isGoogleMapsUrl, isTiendanubeUrl } from './channels.js';
 import { isLandingImagePath } from './image-path.js';
+import { originalProduct, originalProductImage } from './original-products.js';
 import { watchPromotions } from './public-promotions.js';
 
 const sdkUrl = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
@@ -42,11 +43,15 @@ async function publicRows(client, table, columns, signal, ordered = false) {
 function publicImage(images, directory, path, alt) {
   if (!isLandingImagePath(path, directory)) return null;
 
+  return createImage(images.getPublicUrl(path).data.publicUrl, alt);
+}
+
+function createImage(url, alt) {
   const img = document.createElement('img');
   img.alt = alt;
   img.loading = 'lazy';
   img.addEventListener('error', () => img.remove(), { once: true });
-  img.src = images.getPublicUrl(path).data.publicUrl;
+  img.src = url;
   return img;
 }
 
@@ -60,6 +65,12 @@ function renderText(rows) {
     const value = values.get(element.dataset.landingContent);
     if (isText(value, 2000)) element.textContent = value;
   }
+
+  const directions = document.querySelector('#como-llegar');
+  const url = values.get('location_maps_url');
+  directions.hidden = !isGoogleMapsUrl(url);
+  if (directions.hidden) directions.removeAttribute('href');
+  else directions.href = url;
 }
 
 function renderPromotions(rows, images) {
@@ -86,36 +97,53 @@ function renderPromotions(rows, images) {
 
 function renderProducts(rows, images) {
   const cards = [];
+  const anchors = new Map([...document.querySelectorAll('[data-product-anchor]')]
+    .map((element) => [element.dataset.productAnchor, element]));
+  for (const [anchor, element] of anchors) element.id = anchor;
+
   for (const row of rows) {
     if (!isText(row.title, 160)) continue;
 
-    const hasLink = isTiendanubeUrl(row.tiendanube_url);
-    const card = document.createElement(hasLink ? 'a' : 'div');
-    card.className = 'store-product';
-    if (hasLink) {
-      card.href = row.tiendanube_url;
-      card.target = '_blank';
-      card.rel = 'noopener noreferrer';
-    }
-
     const figure = document.createElement('figure');
+    figure.className = 'store-product';
+    const original = originalProduct(row.id);
+    if (original) {
+      anchors.get(original.anchor).removeAttribute('id');
+      figure.id = original.anchor;
+    }
     const photo = document.createElement('div');
     photo.className = 'store-photo';
-    const image = publicImage(images, 'products', row.image_path, '');
+    const originalUrl = originalProductImage(row);
+    const image = originalUrl ? createImage(originalUrl, original.alt)
+      : publicImage(images, 'products', row.image_path, '');
     if (image) photo.append(image);
 
     const caption = document.createElement('figcaption');
+    if (isText(row.category, 80)) {
+      const category = document.createElement('span');
+      category.textContent = row.category;
+      caption.append(category);
+    }
     const title = document.createElement('strong');
     title.textContent = row.title;
     caption.append(title);
+
+    if (isTiendanubeUrl(row.tiendanube_url)) {
+      const purchase = document.createElement('a');
+      purchase.className = 'text-link purchase';
+      purchase.textContent = 'Comprar';
+      purchase.setAttribute('aria-label', `Comprar ${row.title}`);
+      purchase.href = row.tiendanube_url;
+      purchase.target = '_blank';
+      purchase.rel = 'noopener noreferrer';
+      caption.append(purchase);
+    }
     figure.append(photo, caption);
-    card.append(figure);
-    cards.push(card);
+    cards.push(figure);
   }
 
-  if (!cards.length) return;
   document.querySelector('#contenido-productos').replaceChildren(...cards);
-  document.querySelector('#productos-tienda').hidden = false;
+  document.querySelector('#consulta-productos').hidden = cards.length === 0;
 }
 
 export async function loadLandingContent() {
@@ -140,7 +168,7 @@ export async function loadLandingContent() {
         .then(renderText),
       watchPromotions(client, (rows) => renderPromotions(rows, images), signal),
       publicRows(client, 'landing_featured_products',
-        'title,tiendanube_url,image_path,status,is_active', signal, true)
+        'id,title,category,tiendanube_url,image_path,status,is_active', signal, true)
         .then((rows) => renderProducts(rows, images)),
     ]);
   } finally {

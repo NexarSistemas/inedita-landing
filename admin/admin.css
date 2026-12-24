@@ -95,3 +95,11 @@ form .button { margin-top: .65rem; }
 .visibility-option { display: flex; align-items: center; gap: .55rem; }
 #products .visibility-option input { width: 1.15rem; min-height: 1.15rem; padding: 0; margin: 0; }
 #site-content form { margin: 0; }
+
+.entry-thumbnail {
+  display: block;
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: .35rem;
+}

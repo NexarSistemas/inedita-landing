@@ -44,30 +44,15 @@
     </section>
 
     <section class="shell collection" id="coleccion" aria-labelledby="seleccion">
+      <div id="productos-tienda"></div>
+      <span data-product-anchor="rayas" id="rayas"></span>
+      <span data-product-anchor="denim" id="denim"></span>
+      <span data-product-anchor="chocolate" id="chocolate"></span>
       <div class="section-intro">
-        <h2 id="seleccion">Prendas destacadas</h2>
-        <p>Selección de muestra · Consultá disponibilidad</p>
+        <h2 id="seleccion">Productos destacados</h2>
+        <p id="consulta-productos" hidden>Consultá disponibilidad</p>
       </div>
-      <div class="grid">
-        <figure id="rayas">
-          <img src="assets/img/rayas.webp" alt="Prendas a rayas en tonos neutros y azules en el perchero" width="525" height="700" loading="lazy">
-          <figcaption><span>Estampados</span><strong>Rayas y tonos neutros</strong></figcaption>
-        </figure>
-        <figure id="denim">
-          <img src="assets/img/denim.webp" alt="Prendas claras y un short de jean en un perchero" width="525" height="700" loading="lazy">
-          <figcaption><span>Básicos</span><strong>Claros y denim</strong></figcaption>
-        </figure>
-        <figure id="chocolate">
-          <img src="assets/img/chocolate.webp" alt="Modelo con un look marrón oscuro junto al logo de INÉDITA" width="525" height="700" loading="lazy">
-          <figcaption><span>Inspiración</span><strong>Look chocolate</strong></figcaption>
-        </figure>
-      </div>
-      <div class="store-products" id="productos-tienda" hidden>
-        <div class="section-intro">
-          <h2>Productos en Tiendanube</h2>
-        </div>
-        <div class="grid" id="contenido-productos"></div>
-      </div>
+      <div class="grid" id="contenido-productos"></div>
     </section>
 
     <section class="shell collection-index" aria-labelledby="colecciones">
@@ -96,7 +81,9 @@
       <div>
         <p class="kicker">Visitá el local</p>
         <h2 id="visita">INÉDITA San Juan</h2>
-        <p><span data-landing-content="location_address">Alto del Bono Shopping · Local 21</span><br><span data-landing-content="shipping_note">Envíos a todo el país.</span></p>
+        <p data-landing-content="location_address">Alto del Bono Shopping · Local 21</p>
+        <a class="cta directions" id="como-llegar" target="_blank" rel="noopener noreferrer" hidden>Cómo llegar</a>
+        <p data-landing-content="shipping_note">Envíos a todo el país.</p>
         <p class="note" data-landing-content="location_note">Datos de la demo · Confirmá ubicación y envíos por Instagram.</p>
       </div>
       <a class="text-link" href="https://www.instagram.com/ineditasanjuan/" target="_blank" rel="noopener noreferrer">Consultá por Instagram <span aria-hidden="true">↗</span></a>

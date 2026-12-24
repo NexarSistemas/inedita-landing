@@ -1,9 +1,11 @@
+import { isGoogleMapsUrl } from '../src/channels.js';
 import { withTimeout } from './promotion-data.js';
 
 const labels = new Map([
   ['hero_title', 'Título principal'],
   ['hero_description', 'Descripción principal'],
   ['location_address', 'Dirección del local'],
+  ['location_maps_url', 'Enlace de Google Maps'],
   ['location_note', 'Nota sobre el local'],
   ['shipping_note', 'Nota sobre envíos'],
 ]);
@@ -25,6 +27,9 @@ export function contentPayload(key, value, status) {
   if (!labels.has(key)) throw new Error('Este campo de contenido no está permitido.');
   if (!actions.has(status)) throw new Error('Elegí una acción válida.');
   const text = value.trim();
+  if (key === 'location_maps_url' && !isGoogleMapsUrl(text)) {
+    throw new Error('Ingresá un enlace HTTPS de Google Maps. Para ocultar el botón, desactivá la publicación.');
+  }
   if (!text || [...text].length > 2000) throw new Error('Ingresá un texto de hasta 2000 caracteres.');
   return { value: text, status, is_active: actions.get(status).is_active };
 }
@@ -48,10 +53,12 @@ export function mountContent(client, showNotice) {
     const name = document.createElement('label');
     name.htmlFor = 'content-' + key;
     name.textContent = label;
-    const input = document.createElement('textarea');
+    const maps = key === 'location_maps_url';
+    const input = document.createElement(maps ? 'input' : 'textarea');
+    if (maps) input.type = 'url';
+    else input.rows = 3;
     input.id = name.htmlFor;
     input.value = draft?.value ?? publication?.value ?? '';
-    input.rows = 3;
     input.required = true;
     input.maxLength = 2000;
     const state = document.createElement('p');

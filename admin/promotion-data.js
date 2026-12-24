@@ -48,7 +48,8 @@ export function parseDateInput(value, previous) {
 
 export function promotionStatus(promotion, now) {
   if (promotion.status === 'draft') return 'Borrador';
-  if (promotion.status === 'paused' || !promotion.is_active) return 'Pausada';
+  if (!promotion.is_active) return 'Deshabilitada';
+  if (promotion.status === 'paused') return 'Pausada';
   if (promotion.ends_at && Date.parse(promotion.ends_at) <= now) return 'Vencida';
   if (promotion.starts_at && Date.parse(promotion.starts_at) > now) return 'Programada';
   return 'Vigente';
@@ -74,6 +75,7 @@ export function promotionPayload(fields, previous, hasImage) {
   if (!title || count(title) > 160) throw new Error('Ingresá un título de hasta 160 caracteres.');
   if (!description || count(description) > 2000) throw new Error('Ingresá una descripción de hasta 2000 caracteres.');
   if (count(imageAlt) > 250) throw new Error('El texto alternativo admite hasta 250 caracteres.');
+  if (!['draft', 'published', 'paused'].includes(fields.status)) throw new Error('Elegí un estado válido.');
   const order = parseOrder(fields.sort_order);
   const startsAt = parseDateInput(fields.starts_at, previous?.starts_at);
   const endsAt = parseDateInput(fields.ends_at, previous?.ends_at);
@@ -84,7 +86,7 @@ export function promotionPayload(fields, previous, hasImage) {
   }
   return {
     title, description, status: fields.status,
-    is_active: fields.status === 'published' ? true : (previous?.is_active ?? true),
+    is_active: fields.is_active === 'on',
     starts_at: startsAt, ends_at: endsAt, sort_order: order, image_alt: imageAlt || null,
   };
 }

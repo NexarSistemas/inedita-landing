@@ -2,6 +2,7 @@ import {
   dateInputValue, formatDate, promotionPayload, promotionRepository, promotionStatus, validateImage,
 } from './promotion-data.js';
 
+import { originalProductImage } from '../src/original-products.js';
 import { serverClock } from '../src/server-clock.js';
 import { productPayload, productRepository, productStatuses } from './product-data.js';
 
@@ -68,12 +69,16 @@ function mountEntries(client, showNotice, products) {
     updatePreview();
   }
 
+  function entryImageUrl(entry) {
+    return (products && originalProductImage(entry)) || repository.imageUrl(entry.image_path);
+  }
+
   function updatePreview() {
     saveButton.disabled = validatingImage;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = file ? URL.createObjectURL(file) : undefined;
     const path = !removeImage && previous?.image_path;
-    const url = previewUrl || (path && repository.imageUrl(path));
+    const url = previewUrl || (path && entryImageUrl(previous));
     preview.hidden = !url;
     if (url) preview.src = url;
     else preview.removeAttribute('src');
@@ -109,13 +114,13 @@ function mountEntries(client, showNotice, products) {
     previous = promotion;
     fields.title.value = promotion?.title ?? '';
     fields.sort_order.value = promotion?.sort_order ?? 0;
+    fields.status.value = promotion?.status ?? 'draft';
+    fields.is_active.checked = promotion?.is_active ?? true;
     if (products) {
       fields.tiendanube_url.value = promotion?.tiendanube_url ?? '';
-      fields.status.value = promotion?.status ?? 'draft';
-      fields.is_active.checked = promotion?.is_active ?? true;
+      fields.category.value = promotion?.category ?? '';
     } else {
       fields.description.value = promotion?.description ?? '';
-      fields.status.value = promotion?.status === 'published' && !promotion.is_active ? 'paused' : (promotion?.status ?? 'draft');
       fields.starts_at.value = dateInputValue(promotion?.starts_at);
       fields.ends_at.value = dateInputValue(promotion?.ends_at);
       fields.image_alt.value = promotion?.image_alt ?? '';
@@ -196,13 +201,26 @@ function mountEntries(client, showNotice, products) {
       schedule.className = 'promotion-schedule';
       if (products) {
         badge.textContent = productStatuses.get(promotion.status);
-        description.textContent = promotion.tiendanube_url;
+        description.textContent = [promotion.category, promotion.tiendanube_url].filter(Boolean).join(' · ');
         const visibility = promotion.is_active ? 'habilitada' : 'deshabilitada';
         schedule.textContent = 'Visibilidad: ' + visibility + ' · Orden: ' + promotion.sort_order;
       } else {
         badges.push({ badge, promotion });
         description.textContent = promotion.description;
         schedule.textContent = `Inicio: ${formatDate(promotion.starts_at)} · Vencimiento: ${formatDate(promotion.ends_at)} · Orden: ${promotion.sort_order}`;
+      }
+
+      const imageUrl = entryImageUrl(promotion);
+      if (imageUrl) {
+        const thumb = document.createElement('img');
+        thumb.className = 'entry-thumbnail';
+        thumb.src = imageUrl;
+        thumb.width = 72;
+        thumb.height = 72;
+        thumb.loading = 'lazy';
+        thumb.alt = '';
+        thumb.addEventListener('error', () => thumb.remove(), { once: true });
+        item.append(thumb);
       }
 
       const controls = document.createElement('div');
@@ -213,14 +231,30 @@ function mountEntries(client, showNotice, products) {
       edit.textContent = 'Editar';
       edit.setAttribute('aria-label', `Editar ${promotion.title}`);
       edit.addEventListener('click', () => openEditor(promotion, edit));
+      const publish = document.createElement('button');
+      const nextStatus = promotion.status === 'published' ? 'paused' : 'published';
+      publish.type = 'button';
+      publish.className = 'button secondary';
+      publish.textContent = nextStatus === 'published' ? 'Publicar' : 'Despublicar';
+      publish.setAttribute('aria-label', `${publish.textContent} ${promotion.title}`);
+      publish.dataset.entryStatus = promotion.id;
+      publish.addEventListener('click', () => void changeStatus(promotion, nextStatus));
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'button secondary error';
       remove.textContent = 'Eliminar';
       remove.setAttribute('aria-label', `Eliminar ${promotion.title}`);
       remove.addEventListener('click', () => void deletePromotion(promotion));
-      controls.append(edit, remove);
-      item.append(heading, badge, description, schedule, controls);
+      controls.append(edit, publish, remove);
+      item.append(heading, badge);
+      if (!products && promotion.status === 'draft' && !promotion.is_active) {
+        const visibility = document.createElement('span');
+        visibility.className = 'promotion-badge';
+        visibility.textContent = 'Deshabilitada';
+        item.append(visibility);
+      }
+      if (description.textContent) item.append(description);
+      item.append(schedule, controls);
       list.append(item);
     }
 
@@ -262,6 +296,38 @@ function mountEntries(client, showNotice, products) {
     showNotice(warning, result.retainedImage
       ? 'El archivo de imagen anterior sigue disponible por su enlace público.'
       : '');
+  }
+
+  async function changeStatus(entry, nextStatus) {
+    if (busy || loading) return;
+    const current = revision;
+    const publishing = nextStatus === 'published';
+    const change = { id: entry.id, previous: entry, payload: { status: nextStatus } };
+    setBusy(true);
+    showNotice(error);
+    showNotice(warning);
+    showNotice(status, (publishing ? 'Publicando ' : 'Despublicando ') + noun + '…');
+
+    let result;
+    try {
+      result = await repository.save(change, () => current === revision);
+    } catch {
+      change.uncertain = true;
+    }
+    if (current !== revision) return;
+    setBusy(false);
+    if (change.uncertain) {
+      showNotice(error, 'No pudimos confirmar el cambio de estado. Revisá el listado antes de reintentar.');
+    } else {
+      reportResult(result);
+    }
+    const message = publishing ? 'Publicación actualizada.' : 'Publicación retirada.';
+    await loadList(change.uncertain || result.error ? '' : message);
+    if (current === revision && !root.hidden) {
+      const action = [...list.querySelectorAll('[data-entry-status]')]
+        .find((button) => button.dataset.entryStatus === entry.id);
+      (action ?? createButton).focus();
+    }
   }
 
   async function deletePromotion(promotion) {
