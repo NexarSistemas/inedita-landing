@@ -17,6 +17,18 @@ test('los productos conservan estado, visibilidad y orden como campos independie
   assert.throws(() => productPayload({ ...fields, status: 'other' }), /estado/);
 });
 
+test('se puede guardar y publicar un producto sin enlace a Tiendanube', () => {
+  for (const status of ['draft', 'published']) {
+    const fields = { title: 'Vestido', status, sort_order: '0', is_active: 'on' };
+    for (const tiendanube_url of ['', null, undefined]) {
+      const payload = productPayload({ ...fields, tiendanube_url });
+      assert.equal(payload.tiendanube_url, null);
+      assert.equal(payload.status, status);
+      assert.equal(payload.is_active, true);
+    }
+  }
+});
+
 test('sólo se aceptan enlaces HTTPS en subdominios válidos de Tiendanube', () => {
   const fields = { title: 'Vestido', status: 'draft', sort_order: '0' };
   for (const url of [

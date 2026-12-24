@@ -9,9 +9,9 @@ export const productStatuses = new Map([
 
 export function productPayload(fields) {
   const title = fields.title.trim();
-  const url = fields.tiendanube_url;
+  const url = fields.tiendanube_url || null;
   if (!title || [...title].length > 160) throw new Error('Ingresá un título de hasta 160 caracteres.');
-  if (!isTiendanubeUrl(url)) {
+  if (url !== null && !isTiendanubeUrl(url)) {
     throw new Error('Ingresá un enlace HTTPS de una tienda en mitiendanube.com, con la barra después del dominio.');
   }
   if (!productStatuses.has(fields.status)) throw new Error('Elegí un estado válido.');

@@ -87,13 +87,16 @@ function renderPromotions(rows, images) {
 function renderProducts(rows, images) {
   const cards = [];
   for (const row of rows) {
-    if (!isText(row.title, 160) || !isTiendanubeUrl(row.tiendanube_url)) continue;
+    if (!isText(row.title, 160)) continue;
 
-    const link = document.createElement('a');
-    link.className = 'store-product';
-    link.href = row.tiendanube_url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
+    const hasLink = isTiendanubeUrl(row.tiendanube_url);
+    const card = document.createElement(hasLink ? 'a' : 'div');
+    card.className = 'store-product';
+    if (hasLink) {
+      card.href = row.tiendanube_url;
+      card.target = '_blank';
+      card.rel = 'noopener noreferrer';
+    }
 
     const figure = document.createElement('figure');
     const photo = document.createElement('div');
@@ -106,8 +109,8 @@ function renderProducts(rows, images) {
     title.textContent = row.title;
     caption.append(title);
     figure.append(photo, caption);
-    link.append(figure);
-    cards.push(link);
+    card.append(figure);
+    cards.push(card);
   }
 
   if (!cards.length) return;
