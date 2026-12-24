@@ -356,3 +356,35 @@ retira el botón de la landing.
 Pruebas focalizadas con `node --test tests/*.test.mjs` y
 [`landing_mejoras_panel.sql`](../supabase/tests/landing_mejoras_panel.sql)
 en una base descartable después de las migraciones.
+
+## Carrusel de portada
+
+En **Portada**, cargá hasta tres imágenes JPG, PNG o WebP de hasta 5 MiB.
+Podés reemplazarlas, editar el texto alternativo, ajustar el orden y elegir
+entre 5 y 10 segundos. **Guardar borrador** conserva la versión publicada.
+**Publicar** aplica el conjunto completo. Al publicar una lista vacía o
+desactivar el carrusel, la landing muestra la foto original.
+
+La clave `hero_carousel` guarda las rutas, el orden, los textos alternativos
+y el intervalo en una sola revisión. Usa la RPC y las tablas de Contenido.
+Las cargas usan rutas únicas bajo `hero/` en `landing-images`. El bucket
+es público y los archivos cargados quedan accesibles por URL, incluidos los
+borradores y los archivos que se quitan o reemplazan. Esto permite conservar
+las referencias de cualquier revisión publicada. Si una imagen no se puede
+cargar en la landing, se omite. Si ninguna carga, se mantiene la foto original.
+
+### Aplicación
+
+1. Confirmar que esté presente el esquema resultante de las seis
+   migraciones anteriores, que ya fueron ejecutadas en producción. La
+   conciliación de su historial sigue pendiente.
+2. Con autorización, ejecutar únicamente
+   [la migración del carrusel](../supabase/migrations/20261224150000_landing_carrusel_portada.sql)
+   antes de publicar el frontend. La migración extiende la validación, habilita la clave en la RPC existente
+   y deja la portada sin configurar.
+3. Publicar el frontend y verificar el respaldo original. La primera
+   configuración se publica desde **Portada**.
+
+Pruebas focalizadas con `node --test tests/*.test.mjs` y
+[`landing_carrusel_portada.sql`](../supabase/tests/landing_carrusel_portada.sql)
+sobre una base descartable.
