@@ -12,7 +12,8 @@ for (const link of document.querySelectorAll('[data-channel]')) {
     link.href = url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    document.querySelector(`[data-channel-status="${link.dataset.channel}"]`).hidden = true;
+    const status = document.querySelector(`[data-channel-status="${link.dataset.channel}"]`);
+    if (status) status.hidden = true;
     continue;
   }
 

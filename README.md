@@ -2,6 +2,8 @@
 
 Landing de indumentaria basada en la demo original de INÉDITA. Las fotografías y el logo se extrajeron del HTML de referencia en sus formatos originales.
 
+La demo mantiene `noindex,nofollow`. Retirar esta directiva antes del lanzamiento comercial.
+
 ## Vista local
 
 Desde la raíz del repositorio, ejecutá `python -m http.server 8000 --bind 127.0.0.1` y abrí [la vista local](http://127.0.0.1:8000/). El sitio usa HTML, CSS y JavaScript nativo.
