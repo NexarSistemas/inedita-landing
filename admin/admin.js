@@ -11,6 +11,7 @@
     ['inicio', ['Inicio', 'Elegí una sección para abrir su espacio de administración.']],
     ['promociones', ['Promociones', 'Gestioná las publicaciones y su vigencia.']],
     ['productos', ['Productos destacados', 'Gestioná los productos que aparecen en la landing.']],
+    ['portada', ['Portada', 'Gestioná las imágenes y el intervalo del carrusel.']],
     ['contenido', ['Contenido', 'Editá los textos de la landing y el enlace de Google Maps.']],
   ]);
 
@@ -167,12 +168,14 @@
           detectSessionInUrl: false,
         },
       });
-      const [{ mountPromotions, mountProducts }, { mountContent }] = await Promise.all([
+      const [{ mountPromotions, mountProducts }, { mountContent }, { mountHero }] = await Promise.all([
         import('./admin-promotions.js'),
         import('./admin-content.js'),
+        import('./admin-hero.js'),
       ]);
       modules.set('promociones', mountPromotions(client, showNotice));
       modules.set('productos', mountProducts(client, showNotice));
+      modules.set('portada', mountHero(client, showNotice));
       modules.set('contenido', mountContent(client, showNotice));
       client.auth.onAuthStateChange((event, session) => {
         if (authAction || logoutPending || !['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) return;

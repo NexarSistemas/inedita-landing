@@ -67,6 +67,13 @@ export async function validateImage(file) {
   return type.extension;
 }
 
+export async function validateImageFile(file) {
+  const extension = await validateImage(file);
+  const bitmap = await createImageBitmap(file);
+  bitmap.close();
+  return extension;
+}
+
 export function promotionPayload(fields, previous, hasImage) {
   const title = fields.title.trim();
   const description = fields.description.trim();
@@ -128,6 +135,18 @@ async function confirmUpload(images, path, file) {
   }
 }
 
+export async function uploadLandingImage(images, directory, operation, isCurrent) {
+  if (!operation.imagePath) {
+    const extension = await validateImage(operation.file);
+    operation.imagePath = `${directory}/${crypto.randomUUID()}.${extension}`;
+  }
+  if (!isCurrent()) return false;
+  if (!operation.uploaded) {
+    operation.uploaded = await confirmUpload(images, operation.imagePath, operation.file);
+  }
+  return operation.uploaded;
+}
+
 function matchesPayload(row, payload) {
   // PostgREST puede devolver el mismo timestamptz con otro offset o formato.
   const subMillisecond = (date) => (date.match(/\.(\d+)/)?.[1] ?? '').padEnd(6, '0').slice(3);
@@ -172,16 +191,9 @@ export function imageEntryRepository(client, tableName, columns, directory, entr
       const { id, previous, file, removeImage } = operation;
       let { payload } = operation;
       if (file) {
-        if (!operation.imagePath) {
-          const extension = await validateImage(file);
-          operation.imagePath = `${directory}/${crypto.randomUUID()}.${extension}`;
-        }
-        if (!isCurrent()) return {};
-        if (!operation.uploaded) {
-          operation.uploaded = await confirmUpload(images, operation.imagePath, file);
-          if (!operation.uploaded) {
-            return { error: 'No pudimos confirmar la carga. Volvé a guardar para reintentar la misma imagen.' };
-          }
+        if (!await uploadLandingImage(images, directory, operation, isCurrent)) {
+          if (!isCurrent()) return {};
+          return { error: 'No pudimos confirmar la carga. Volvé a guardar para reintentar la misma imagen.' };
         }
         payload = { ...payload, image_path: operation.imagePath };
       } else if (removeImage) {

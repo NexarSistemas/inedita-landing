@@ -61,10 +61,10 @@ form .button { margin-top: .65rem; }
   .menu .button { grid-column: 1 / -1; margin-inline-start: 0; }
 }
 
-:is(#promotions, #products, #site-content) h2 { margin: 0 0 .65rem; font: 400 1.45rem/1.2 var(--serif); }
-:is(#promotions, #products, #site-content) form { max-width: 44rem; }
-:is(#promotions, #products, #site-content) label > :is(input, select) { display: block; margin-top: .3rem; }
-:is(#promotions, #products, #site-content) :is(textarea, select) {
+:is(#promotions, #products, #site-content, #hero-content) h2 { margin: 0 0 .65rem; font: 400 1.45rem/1.2 var(--serif); }
+:is(#promotions, #products, #site-content, #hero-content) form { max-width: 44rem; }
+:is(#promotions, #products, #site-content, #hero-content) label > :is(input, select) { display: block; margin-top: .3rem; }
+:is(#promotions, #products, #site-content, #hero-content) :is(textarea, select) {
   width: 100%;
   min-height: 44px;
   padding: .55rem .7rem;
@@ -74,9 +74,9 @@ form .button { margin-top: .65rem; }
   color: var(--ink);
   font: inherit;
 }
-:is(#promotions, #products, #site-content) textarea { resize: vertical; }
-:is(#promotions, #products, #site-content) input[type="file"] { min-width: 0; }
-:is(#promotions, #products, #site-content) small { color: var(--muted); }
+:is(#promotions, #products, #site-content, #hero-content) textarea { resize: vertical; }
+:is(#promotions, #products, #site-content, #hero-content) input[type="file"] { min-width: 0; }
+:is(#promotions, #products, #site-content, #hero-content) small { color: var(--muted); }
 .promotion-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .promotion-grid label { min-width: 0; }
 .promotion-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
@@ -94,7 +94,8 @@ form .button { margin-top: .65rem; }
 
 .visibility-option { display: flex; align-items: center; gap: .55rem; }
 #products .visibility-option input { width: 1.15rem; min-height: 1.15rem; padding: 0; margin: 0; }
-#site-content form { margin: 0; }
+:is(#site-content, #hero-content) form { margin: 0; }
+.content-field { display: contents; }
 
 .entry-thumbnail {
   display: block;
@@ -103,3 +104,9 @@ form .button { margin-top: .65rem; }
   object-fit: cover;
   border-radius: .35rem;
 }
+
+.hero-slides { list-style: decimal; padding-inline-start: 0; }
+.hero-slides > li { list-style-position: inside; }
+.hero-slides > li::marker { font-weight: 650; }
+.hero-add { margin-top: .75rem; }
+.hero-add small { display: block; }

@@ -2,6 +2,8 @@ import { supabaseUrl, supabasePublishableKey } from '../admin/config.js';
 import { isGoogleMapsUrl, isTiendanubeUrl } from './channels.js';
 import { isLandingImagePath } from './image-path.js';
 import { originalProduct, originalProductImage } from './original-products.js';
+import { heroContentKey, readHeroConfig } from './hero-config.js';
+import { initHeroCarousel } from './hero-carousel.js';
 import { watchPromotions } from './public-promotions.js';
 
 const sdkUrl = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
@@ -165,7 +167,11 @@ export async function loadLandingContent() {
 
     await Promise.allSettled([
       publicRows(client, 'landing_site_content', 'content_key,value,status,is_active', signal)
-        .then(renderText),
+        .then((rows) => {
+          renderText(rows);
+          const config = readHeroConfig(rows.find((row) => row.content_key === heroContentKey)?.value);
+          return initHeroCarousel(config, (path) => images.getPublicUrl(path).data.publicUrl);
+        }),
       watchPromotions(client, (rows) => renderPromotions(rows, images), signal),
       publicRows(client, 'landing_featured_products',
         'id,title,category,tiendanube_url,image_path,status,is_active', signal, true)

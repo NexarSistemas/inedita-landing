@@ -49,6 +49,7 @@
         <a href="#inicio">Inicio</a>
         <a href="#promociones">Promociones</a>
         <a href="#productos">Productos</a>
+        <a href="#portada">Portada</a>
         <a href="#contenido">Contenido</a>
         <a href="../" target="_blank" rel="noopener noreferrer">Ver landing</a>
         <button class="button secondary" id="signout" type="button">Cerrar sesión</button>
@@ -174,6 +175,43 @@
               </div>
             </fieldset>
           </form>
+        </div>
+        <div id="hero-content" hidden>
+          <p>Elegí hasta tres imágenes. La portada usa la foto original cuando la lista publicada está vacía. Los archivos se vuelven públicos al cargarse, incluso en borrador.</p>
+          <p id="hero-content-status" role="status" hidden></p>
+          <p class="error" id="hero-content-error" role="alert" hidden></p>
+          <div class="promotion-actions">
+            <button class="button secondary" id="reload-hero-content" type="button">Actualizar portada</button>
+          </div>
+          <div class="promotion-list" id="hero-content-list"></div>
+          <template id="hero-editor">
+            <div>
+              <label for="hero-interval">Intervalo</label>
+              <select id="hero-interval">
+                <option value="5">5 segundos</option>
+                <option value="10">10 segundos</option>
+              </select>
+              <ol class="promotion-list hero-slides" aria-label="Orden de las imágenes"></ol>
+              <div class="hero-add">
+                <label for="hero-add-image">Agregar imagen</label>
+                <small id="hero-image-help">JPG, PNG o WebP, hasta 5 MiB.</small>
+                <input id="hero-add-image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="hero-image-help">
+              </div>
+              <p class="error hero-upload-error" role="alert" hidden></p>
+            </div>
+          </template>
+          <template id="hero-slide-editor">
+            <li class="promotion-item card">
+              <img class="entry-thumbnail" alt="" width="72" height="72">
+              <label class="hero-alt">Texto alternativo <input type="text"></label>
+              <label class="hero-replace">Reemplazar imagen <input type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="hero-image-help"></label>
+              <div class="promotion-actions">
+                <button type="button" class="button secondary" data-move="-1">Subir</button>
+                <button type="button" class="button secondary" data-move="1">Bajar</button>
+                <button type="button" class="button secondary error" data-remove>Quitar</button>
+              </div>
+            </li>
+          </template>
         </div>
         <div id="site-content" hidden>
           <p>Guardá un borrador para seguir editando. Publicá para actualizar la landing o desactivá la publicación para retirarla.</p>
