@@ -50,6 +50,7 @@
         <a href="#promociones">Promociones</a>
         <a href="#productos">Productos</a>
         <a href="#contenido">Contenido</a>
+        <a href="../" target="_blank" rel="noopener noreferrer">Ver landing</a>
         <button class="button secondary" id="signout" type="button">Cerrar sesión</button>
       </nav>
       <section class="card section" aria-labelledby="section-title">
@@ -98,6 +99,9 @@
               </div>
               <small id="promotion-date-help">Hora de San Juan, Argentina. Las fechas son opcionales.</small>
 
+              <label class="visibility-option">
+                <input name="is_active" type="checkbox" checked> Habilitar visibilidad
+              </label>
               <label for="promotion-image">Imagen</label>
               <small id="promotion-image-help">JPG, PNG o WebP, hasta 5 MiB. Al guardar, la imagen se vuelve pública desde su carga, incluso si la promoción queda en borrador.</small>
               <input id="promotion-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="promotion-image-help promotion-image-error">
@@ -130,6 +134,8 @@
             <fieldset id="product-fields">
               <label for="product-title">Título</label>
               <input id="product-title" name="title" required maxlength="160">
+              <label for="product-category">Categoría (opcional)</label>
+              <input id="product-category" name="category" maxlength="80">
               <label for="product-url">Enlace a Tiendanube (opcional)</label>
               <input id="product-url" name="tiendanube_url" type="url" maxlength="2048" aria-describedby="product-url-help">
               <small id="product-url-help">Usá https://tu-tienda.mitiendanube.com/ seguido de la ruta del producto.</small>
@@ -170,7 +176,7 @@
           </form>
         </div>
         <div id="site-content" hidden>
-          <p>Cada campo guarda una sola versión. Guardar un borrador o desactivar un texto publicado retira su versión pública.</p>
+          <p>Guardá un borrador para seguir editando. Publicá para actualizar la landing o desactivá la publicación para retirarla.</p>
           <p id="site-content-status" role="status" hidden></p>
           <p class="error" id="site-content-error" role="alert" hidden></p>
           <div class="promotion-actions">

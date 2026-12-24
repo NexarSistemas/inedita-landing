@@ -15,3 +15,15 @@ export function isTiendanubeUrl(value) {
     /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.mitiendanube\.com\/[^\s\u0000-\u001f\u007f\\]*$/u.test(value) &&
     value === value.trim();
 }
+
+export function isGoogleMapsUrl(value) {
+  if (typeof value !== 'string' || [...value].length > 2000 ||
+      /[\s\u0000-\u001f\u007f\\]/u.test(value)) return false;
+
+  const route = value.split(/[?#]/, 1)[0];
+  if (/\/(?:\.|%2e){1,2}(?:\/|$)/i.test(route)) return false;
+
+  return /^https:\/\/(?:share\.google|maps\.app\.goo\.gl|goo\.gl\/maps)\/[A-Za-z0-9_-]+\/?(?:[?#].*)?$/u.test(value) ||
+    /^https:\/\/(?:www\.)?google\.com(?:\.ar)?\/maps(?:\/|[?#]|$)/u.test(value) ||
+    /^https:\/\/maps\.google\.com(?:\.ar)?\/(?:maps(?:\/|[?#]|$)|\?)/u.test(value);
+}

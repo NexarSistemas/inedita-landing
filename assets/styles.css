@@ -269,6 +269,7 @@ figcaption span {
 .updates {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: clamp(.75rem, 2vw, 1.3rem);
   margin-block: .65rem clamp(2rem, 5vw, 4rem);
 }
@@ -277,8 +278,8 @@ figcaption span {
   display: flex;
   flex-direction: column;
   align-items: start;
-  gap: .75rem;
-  padding: clamp(1.2rem, 3.2vw, 2.5rem);
+  gap: .45rem;
+  padding: clamp(.9rem, 2vw, 1.5rem);
   background: var(--linen);
 }
 
@@ -299,7 +300,6 @@ figcaption span {
 
 .promotion + .promotion { margin-top: 1rem; }
 .promotion h3 + p, .channels h2 + p { margin-top: .3rem; }
-.update .text-link { margin-top: auto; }
 
 .location {
   display: flex;
@@ -403,7 +403,7 @@ dialog button {
   .copy { padding: 1.5rem; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .collection { padding-top: 1.75rem; }
-  .collection-index, .update, .location, .channels { padding-right: 3.5rem; }
+  .collection-index, .location, .channels { padding-right: 3.5rem; }
 }
 
 @media (max-width: 340px) {
@@ -429,9 +429,12 @@ dialog button {
   object-fit: cover;
 }
 
-.store-products { margin-top: clamp(1.5rem, 4vw, 2.5rem); }
-.store-product { text-decoration: none; }
-a.store-product:hover strong { text-decoration: underline; }
+.purchase { display: flex; width: fit-content; }
+
+.directions { margin-top: .6rem; }
+.directions[hidden] { display: none; }
+
+[data-product-anchor] { display: block; }
 
 .store-photo {
   aspect-ratio: 4 / 5;
