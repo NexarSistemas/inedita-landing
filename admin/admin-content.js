@@ -35,32 +35,56 @@ export function contentPayload(key, value, status) {
 }
 
 export function mountContent(client, showNotice) {
-  const root = document.querySelector('#site-content');
-  const list = root.querySelector('#site-content-list');
-  const reload = root.querySelector('#reload-site-content');
-  const status = root.querySelector('#site-content-status');
-  const error = root.querySelector('#site-content-error');
+  return mountContentFields(client, showNotice, 'site-content', labels, createTextEditor);
+}
+
+function createTextEditor(key, label) {
+  const container = document.createElement('div');
+  container.className = 'content-field';
+  const name = document.createElement('label');
+  name.htmlFor = 'content-' + key;
+  name.textContent = label;
+  const maps = key === 'location_maps_url';
+  const input = document.createElement(maps ? 'input' : 'textarea');
+  if (maps) input.type = 'url';
+  else input.rows = 3;
+  input.id = name.htmlFor;
+  input.required = true;
+  input.maxLength = 2000;
+  container.append(name, input);
+  return {
+    element: container,
+    set(value) { input.value = value ?? ''; },
+    read(action) { return contentPayload(key, input.value, action).value; },
+  };
+}
+
+export function mountContentFields(client, showNotice, id, fieldsByKey, createEditor) {
+  const root = document.getElementById(id);
+  const list = root.querySelector('#' + id + '-list');
+  const reload = root.querySelector('#reload-' + id);
+  const status = root.querySelector('#' + id + '-status');
+  const error = root.querySelector('#' + id + '-error');
+  const editors = [];
   let revision = 0;
   let loaded = false;
   let loading = false;
   let pending = 0;
+
+  function clearEditors() {
+    for (const editor of editors) editor.dispose?.();
+    editors.length = 0;
+    list.replaceChildren();
+  }
 
   function renderField(key, label, draft, publication) {
     const form = document.createElement('form');
     form.method = 'post';
     form.className = 'promotion-item card';
     const fields = document.createElement('fieldset');
-    const name = document.createElement('label');
-    name.htmlFor = 'content-' + key;
-    name.textContent = label;
-    const maps = key === 'location_maps_url';
-    const input = document.createElement(maps ? 'input' : 'textarea');
-    if (maps) input.type = 'url';
-    else input.rows = 3;
-    input.id = name.htmlFor;
-    input.value = draft?.value ?? publication?.value ?? '';
-    input.required = true;
-    input.maxLength = 2000;
+    const editor = createEditor(key, label);
+    editor.set(draft?.value ?? publication?.value);
+    editors.push(editor);
     const state = document.createElement('p');
     const feedback = document.createElement('p');
     feedback.setAttribute('role', 'status');
@@ -89,7 +113,7 @@ export function mountContent(client, showNotice) {
       buttonsByAction.get('paused').disabled = !published;
     }
     updateState();
-    fields.append(name, input, state, buttons);
+    fields.append(editor.element, state, buttons);
     form.append(fields, feedback);
     list.append(form);
 
@@ -97,20 +121,21 @@ export function mountContent(client, showNotice) {
       event.preventDefault();
       if (fields.disabled) return;
       const action = event.submitter?.value;
-      let value = null;
-      try {
-        if (action !== 'paused') value = contentPayload(key, input.value, action).value;
-      } catch (failure) {
-        showNotice(feedback, failure.message);
-        return;
-      }
-
+      if (!actions.has(action)) return;
       const current = revision;
       fields.disabled = true;
       pending++;
       reload.disabled = true;
       showNotice(feedback, 'Guardando…');
       try {
+        let value = null;
+        try {
+          if (action !== 'paused') value = await editor.read(action, () => current === revision);
+        } catch (failure) {
+          if (current === revision) showNotice(feedback, failure.message);
+          return;
+        }
+        if (current !== revision) return;
         const { data, error: failure } = await withTimeout(client.rpc('landing_write_site_content', {
           field_key: key,
           field_value: value,
@@ -120,12 +145,12 @@ export function mountContent(client, showNotice) {
         }));
         if (current !== revision) return;
         if (failure?.code === '40001') {
-          showNotice(feedback, 'El texto cambió. Actualizá el contenido antes de volver a guardar.');
+          showNotice(feedback, 'El contenido cambió. Actualizalo antes de volver a guardar.');
           return;
         }
         if (failure || !data) throw failure;
         ({ draft, publication } = data);
-        if (action !== 'paused') input.value = draft?.value ?? publication?.value ?? '';
+        if (action !== 'paused') editor.set(draft?.value ?? publication?.value);
         updateState();
         showNotice(feedback, {
           draft: 'Borrador guardado.', published: 'Contenido publicado.', paused: 'Publicación desactivada.',
@@ -152,7 +177,7 @@ export function mountContent(client, showNotice) {
     showNotice(status, 'Cargando contenido…');
     showNotice(error);
     try {
-      const keys = [...labels.keys()];
+      const keys = [...fieldsByKey.keys()];
       const [publications, drafts] = await Promise.all([
         withTimeout(client.from('landing_site_content').select(publicationColumns).in('content_key', keys)),
         withTimeout(client.from('landing_site_content_drafts').select(draftColumns).in('content_key', keys)),
@@ -161,8 +186,8 @@ export function mountContent(client, showNotice) {
       if (publications.error || drafts.error) throw publications.error ?? drafts.error;
       const publicationsByKey = rowMap(publications.data);
       const draftsByKey = rowMap(drafts.data);
-      list.replaceChildren();
-      for (const [key, label] of labels) {
+      clearEditors();
+      for (const [key, label] of fieldsByKey) {
         renderField(key, label, draftsByKey.get(key), publicationsByKey.get(key));
       }
       loaded = true;
@@ -190,7 +215,7 @@ export function mountContent(client, showNotice) {
       loaded = false;
       pending = 0;
       reload.disabled = false;
-      list.replaceChildren();
+      clearEditors();
       showNotice(status);
       showNotice(error);
       root.hidden = true;

@@ -1,5 +1,5 @@
 import {
-  dateInputValue, formatDate, promotionPayload, promotionRepository, promotionStatus, validateImage,
+  dateInputValue, formatDate, promotionPayload, promotionRepository, promotionStatus, validateImageFile,
 } from './promotion-data.js';
 
 import { originalProductImage } from '../src/original-products.js';
@@ -355,9 +355,7 @@ function mountEntries(client, showNotice, products) {
     updatePreview();
     if (!candidate) return;
     try {
-      await validateImage(candidate);
-      const bitmap = await createImageBitmap(candidate);
-      bitmap.close();
+      await validateImageFile(candidate);
       if (currentImage !== imageRevision) return;
       file = candidate;
       removeImage = false;
