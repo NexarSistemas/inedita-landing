@@ -2,6 +2,7 @@ import {
   dateInputValue, formatDate, promotionPayload, promotionRepository, promotionStatus, validateImage,
 } from './promotion-data.js';
 
+import { serverClock } from '../src/server-clock.js';
 import { productPayload, productRepository, productStatuses } from './product-data.js';
 
 export function mountPromotions(client, showNotice) {
@@ -23,6 +24,7 @@ function mountEntries(client, showNotice, products) {
   const fieldset = find('#promotion-fields');
   const title = find('#promotion-form-title');
   const saveButton = find('[type=submit]');
+  const inputs = form.querySelectorAll('input, select, textarea');
   const actions = find('#promotions-actions');
   const list = find('#promotion-list');
   const createButton = find('#new-promotion');
@@ -36,6 +38,7 @@ function mountEntries(client, showNotice, products) {
   const repository = products ? productRepository(client) : promotionRepository(client);
 
   let previous = null;
+  let operation;
   let file = null;
   let removeImage = false;
   let previewUrl;
@@ -46,6 +49,9 @@ function mountEntries(client, showNotice, products) {
   let loading = false;
   let loaded = false;
   let timer;
+  let clock;
+  let timeRequest;
+  let badges = [];
   let editorOpener;
 
   function setBusy(value) {
@@ -54,6 +60,12 @@ function mountEntries(client, showNotice, products) {
     actions.inert = value;
     list.inert = value;
     root.setAttribute('aria-busy', String(value));
+  }
+
+  function lockPendingInputs() {
+    for (const input of inputs) input.disabled = Boolean(operation?.uncertain);
+    removeImageButton.disabled = Boolean(operation?.uncertain);
+    updatePreview();
   }
 
   function updatePreview() {
@@ -65,11 +77,11 @@ function mountEntries(client, showNotice, products) {
     preview.hidden = !url;
     if (url) preview.src = url;
     else preview.removeAttribute('src');
-    removeImageButton.hidden = !url && !fields.image.value;
+    removeImageButton.hidden = !path && !url && !fields.image.value;
     if (products) {
       preview.alt = fields.title.value.trim() || 'Vista previa del producto';
     } else {
-      fields.image_alt.disabled = !url;
+      fields.image_alt.disabled = !url || Boolean(operation?.uncertain);
       preview.alt = fields.image_alt.value;
     }
   }
@@ -80,10 +92,11 @@ function mountEntries(client, showNotice, products) {
     file = null;
     removeImage = false;
     previous = null;
+    operation = undefined;
     form.reset();
     fields.image.setCustomValidity('');
     showNotice(imageError);
-    updatePreview();
+    lockPendingInputs();
     form.hidden = true;
     actions.hidden = false;
     list.hidden = false;
@@ -118,10 +131,58 @@ function mountEntries(client, showNotice, products) {
     title.focus();
   }
 
+  function updateStates() {
+    clearTimeout(timer);
+    const now = clock?.earliest() ?? NaN;
+    let next = Infinity;
+    for (const { badge, promotion } of badges) {
+      const hasWindow = promotion.status === 'published' && promotion.is_active &&
+        (promotion.starts_at || promotion.ends_at);
+      badge.textContent = hasWindow && !clock ? 'Vigencia sin confirmar' : promotionStatus(promotion, now);
+      if (hasWindow) {
+        for (const bound of [promotion.starts_at, promotion.ends_at]) {
+          const date = Date.parse(bound);
+          if (date > now) next = Math.min(next, date);
+        }
+      }
+    }
+    if (Number.isFinite(next) && !root.hidden && !document.hidden) {
+      timer = setTimeout(updateStates, Math.min(2147483647, Math.ceil(next - now) + 1));
+    }
+  }
+
+  async function syncClock() {
+    if (root.hidden || document.hidden || timeRequest ||
+        !badges.some(({ promotion }) => promotion.status === 'published' && promotion.is_active &&
+          (promotion.starts_at || promotion.ends_at))) return;
+    const request = new AbortController();
+    timeRequest = request;
+    const sent = performance.now();
+    try {
+      const { data, error } = await client.rpc('landing_server_time')
+        .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(12000)]));
+      if (error) throw error;
+      if (timeRequest === request) clock = serverClock(data, sent);
+    } catch {
+      if (timeRequest === request) clock = undefined;
+    } finally {
+      if (timeRequest === request) {
+        timeRequest = undefined;
+        updateStates();
+      }
+    }
+  }
+
+  function clearClock() {
+    timeRequest?.abort();
+    timeRequest = undefined;
+    clock = undefined;
+    updateStates();
+  }
+
   function renderList(promotions) {
-    clearInterval(timer);
     list.replaceChildren();
-    const badges = [];
+    badges = [];
     for (const promotion of promotions) {
       const item = document.createElement('li');
       item.className = 'promotion-item card';
@@ -163,12 +224,8 @@ function mountEntries(client, showNotice, products) {
       list.append(item);
     }
 
-    const updateStates = () => {
-      const now = Date.now();
-      for (const { badge, promotion } of badges) badge.textContent = promotionStatus(promotion, now);
-    };
     updateStates();
-    if (badges.length) timer = setInterval(updateStates, 1000);
+    void syncClock();
   }
 
   async function loadList(message = '') {
@@ -202,8 +259,8 @@ function mountEntries(client, showNotice, products) {
 
   function reportResult(result) {
     showNotice(error, result.error);
-    showNotice(warning, result.cleanupFailed
-      ? 'No pudimos completar la limpieza de una imagen. Puede seguir disponible por su enlace público.'
+    showNotice(warning, result.retainedImage
+      ? 'El archivo de imagen anterior sigue disponible por su enlace público.'
       : '');
   }
 
@@ -214,7 +271,7 @@ function mountEntries(client, showNotice, products) {
     showNotice(status, 'Eliminando ' + noun + '…');
     showNotice(error);
     showNotice(warning);
-    const result = await repository.remove(promotion, () => current === revision);
+    const result = await repository.remove(promotion);
     if (current !== revision) return;
     setBusy(false);
     reportResult(result);
@@ -271,7 +328,12 @@ function mountEntries(client, showNotice, products) {
     if (!preview.hidden) showNotice(imageError, 'No pudimos mostrar la vista previa de la imagen.');
   });
   createButton.addEventListener('click', () => openEditor(null, createButton));
-  find('#cancel-promotion').addEventListener('click', () => closeEditor(true));
+  find('#cancel-promotion').addEventListener('click', () => {
+    const uncertain = operation?.uncertain;
+    if (uncertain && !window.confirm('El guardado todavía puede completarse. ¿Cerrar y revisar el listado?')) return;
+    closeEditor(true);
+    if (uncertain) void loadList();
+  });
   reloadButton.addEventListener('click', () => {
     showNotice(error);
     showNotice(warning);
@@ -282,14 +344,22 @@ function mountEntries(client, showNotice, products) {
     event.preventDefault();
     if (busy || validatingImage) return;
     const current = revision;
-    const input = Object.fromEntries(new FormData(form));
-    let payload;
-    try {
-      payload = products ? productPayload(input) : promotionPayload(input, previous, Boolean(file || (!removeImage && previous?.image_path)));
-    } catch (failure) {
-      showNotice(error, failure.message);
-      error.scrollIntoView({ block: 'nearest' });
-      return;
+    if (!operation?.uncertain) {
+      const input = Object.fromEntries(new FormData(form));
+      try {
+        const payload = products ? productPayload(input)
+          : promotionPayload(input, previous, Boolean(file || (!removeImage && previous?.image_path)));
+        operation ??= { id: previous?.id ?? crypto.randomUUID(), previous };
+        if (operation.file !== file) {
+          operation.imagePath = undefined;
+          operation.uploaded = false;
+        }
+        Object.assign(operation, { payload, file, removeImage });
+      } catch (failure) {
+        showNotice(error, failure.message);
+        error.scrollIntoView({ block: 'nearest' });
+        return;
+      }
     }
 
     setBusy(true);
@@ -298,7 +368,7 @@ function mountEntries(client, showNotice, products) {
     showNotice(status, 'Guardando ' + noun + '…');
     let result;
     try {
-      result = await repository.save(previous, payload, file, removeImage, () => current === revision);
+      result = await repository.save(operation, () => current === revision);
     } catch (failure) {
       result = { error: failure.message };
     }
@@ -310,6 +380,7 @@ function mountEntries(client, showNotice, products) {
       await loadList(result.error ? '' : (products ? 'Producto guardado.' : 'Promoción guardada.'));
       if (current === revision && !root.hidden) createButton.focus();
     } else {
+      if (operation.uncertain) lockPendingInputs();
       showNotice(status);
       error.scrollIntoView({ block: 'nearest' });
     }
@@ -320,10 +391,19 @@ function mountEntries(client, showNotice, products) {
   showNotice(error);
   showNotice(warning);
 
+  if (!products) {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearClock();
+    });
+    window.addEventListener('pagehide', clearClock);
+  }
+
   return {
     setVisible(visible) {
       root.hidden = !visible;
       if (visible && !loaded && !loading && form.hidden) void loadList();
+      else if (visible) void syncClock();
+      else if (!products) clearClock();
     },
     reset() {
       revision++;
@@ -333,6 +413,7 @@ function mountEntries(client, showNotice, products) {
       reloadButton.disabled = false;
       setBusy(false);
       renderList([]);
+      clearClock();
       closeEditor();
       showNotice(status);
       showNotice(error);

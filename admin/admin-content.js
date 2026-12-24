@@ -9,12 +9,17 @@ const labels = new Map([
 ]);
 
 const actions = new Map([
-  ['draft', { label: 'Guardar borrador', state: 'Borrador', is_active: true }],
-  ['published', { label: 'Publicar', state: 'Publicado', is_active: true }],
-  ['paused', { label: 'Desactivar', state: 'Desactivado', is_active: false }],
+  ['draft', { label: 'Guardar borrador', is_active: true }],
+  ['published', { label: 'Publicar', is_active: true }],
+  ['paused', { label: 'Desactivar', is_active: false }],
 ]);
 
-const columns = 'content_key,value,status,is_active,updated_at';
+const publicationColumns = 'content_key,value,status,is_active,updated_at';
+const draftColumns = 'content_key,value,updated_at';
+
+function rowMap(rows) {
+  return new Map(rows.map((row) => [row.content_key, row]));
+}
 
 export function contentPayload(key, value, status) {
   if (!labels.has(key)) throw new Error('Este campo de contenido no está permitido.');
@@ -30,13 +35,12 @@ export function mountContent(client, showNotice) {
   const reload = root.querySelector('#reload-site-content');
   const status = root.querySelector('#site-content-status');
   const error = root.querySelector('#site-content-error');
-  const table = () => client.from('landing_site_content');
   let revision = 0;
   let loaded = false;
   let loading = false;
   let pending = 0;
 
-  function renderField(key, label, row) {
+  function renderField(key, label, draft, publication) {
     const form = document.createElement('form');
     form.method = 'post';
     form.className = 'promotion-item card';
@@ -46,7 +50,7 @@ export function mountContent(client, showNotice) {
     name.textContent = label;
     const input = document.createElement('textarea');
     input.id = name.htmlFor;
-    input.value = row?.value ?? '';
+    input.value = draft?.value ?? publication?.value ?? '';
     input.rows = 3;
     input.required = true;
     input.maxLength = 2000;
@@ -56,20 +60,28 @@ export function mountContent(client, showNotice) {
     feedback.hidden = true;
     const buttons = document.createElement('div');
     buttons.className = 'promotion-actions';
-    function updateState() {
-      state.textContent = row
-        ? (row.is_active ? actions.get(row.status).state : 'Desactivado')
-        : 'Sin guardar';
-    }
-    updateState();
+    const buttonsByAction = new Map();
     for (const [action, details] of actions) {
       const button = document.createElement('button');
       button.type = 'submit';
       button.value = action;
       button.className = action === 'published' ? 'button' : 'button secondary';
       button.textContent = details.label;
+      if (action === 'paused') button.formNoValidate = true;
+      buttonsByAction.set(action, button);
       buttons.append(button);
     }
+    function updateState() {
+      const published = publication?.status === 'published' && publication.is_active;
+      const deactivated = publication && publication.status !== 'draft' && !published;
+      const states = [];
+      if (published) states.push('Publicado');
+      if (deactivated) states.push('Desactivado');
+      if (draft || publication?.status === 'draft') states.push('Borrador');
+      state.textContent = states.join(' · ') || 'Sin guardar';
+      buttonsByAction.get('paused').disabled = !published;
+    }
+    updateState();
     fields.append(name, input, state, buttons);
     form.append(fields, feedback);
     list.append(form);
@@ -77,9 +89,10 @@ export function mountContent(client, showNotice) {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (fields.disabled) return;
-      let payload;
+      const action = event.submitter?.value;
+      let value = null;
       try {
-        payload = contentPayload(key, input.value, event.submitter?.value);
+        if (action !== 'paused') value = contentPayload(key, input.value, action).value;
       } catch (failure) {
         showNotice(feedback, failure.message);
         return;
@@ -91,20 +104,25 @@ export function mountContent(client, showNotice) {
       reload.disabled = true;
       showNotice(feedback, 'Guardando…');
       try {
-        const query = row
-          ? table().update(payload).eq('content_key', key).eq('updated_at', row.updated_at)
-          : table().insert({ content_key: key, ...payload });
-        const { data, error: failure } = await withTimeout(query.select(columns));
+        const { data, error: failure } = await withTimeout(client.rpc('landing_write_site_content', {
+          field_key: key,
+          field_value: value,
+          action,
+          expected_draft: draft?.updated_at ?? null,
+          expected_publication: publication?.updated_at ?? null,
+        }));
         if (current !== revision) return;
-        if (failure && failure.code !== '23505') throw failure;
-        if (data?.length !== 1) {
+        if (failure?.code === '40001') {
           showNotice(feedback, 'El texto cambió. Actualizá el contenido antes de volver a guardar.');
           return;
         }
-        [row] = data;
-        input.value = row.value;
+        if (failure || !data) throw failure;
+        ({ draft, publication } = data);
+        if (action !== 'paused') input.value = draft?.value ?? publication?.value ?? '';
         updateState();
-        showNotice(feedback, 'Cambios guardados.');
+        showNotice(feedback, {
+          draft: 'Borrador guardado.', published: 'Contenido publicado.', paused: 'Publicación desactivada.',
+        }[action]);
       } catch {
         if (current === revision) {
           showNotice(feedback, 'No pudimos confirmar el guardado. Revisá tus permisos y actualizá el contenido antes de reintentar.');
@@ -127,12 +145,19 @@ export function mountContent(client, showNotice) {
     showNotice(status, 'Cargando contenido…');
     showNotice(error);
     try {
-      const { data, error: failure } = await withTimeout(table().select(columns).in('content_key', [...labels.keys()]));
+      const keys = [...labels.keys()];
+      const [publications, drafts] = await Promise.all([
+        withTimeout(client.from('landing_site_content').select(publicationColumns).in('content_key', keys)),
+        withTimeout(client.from('landing_site_content_drafts').select(draftColumns).in('content_key', keys)),
+      ]);
       if (current !== revision) return;
-      if (failure) throw failure;
-      const rows = new Map(data.map((row) => [row.content_key, row]));
+      if (publications.error || drafts.error) throw publications.error ?? drafts.error;
+      const publicationsByKey = rowMap(publications.data);
+      const draftsByKey = rowMap(drafts.data);
       list.replaceChildren();
-      for (const [key, label] of labels) renderField(key, label, rows.get(key));
+      for (const [key, label] of labels) {
+        renderField(key, label, draftsByKey.get(key), publicationsByKey.get(key));
+      }
       loaded = true;
     } catch {
       if (current === revision) showNotice(error, 'No pudimos cargar el contenido. Intentá actualizarlo.');

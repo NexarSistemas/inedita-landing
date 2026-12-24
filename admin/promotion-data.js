@@ -1,3 +1,5 @@
+import { isLandingImagePath } from '../src/image-path.js';
+
 const zone = 'America/Argentina/San_Juan';
 const localDate = new Intl.DateTimeFormat('sv-SE', {
   timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -44,7 +46,7 @@ export function parseDateInput(value, previous) {
   return new Date([...matches][0]).toISOString();
 }
 
-export function promotionStatus(promotion, now = Date.now()) {
+export function promotionStatus(promotion, now) {
   if (promotion.status === 'draft') return 'Borrador';
   if (promotion.status === 'paused' || !promotion.is_active) return 'Pausada';
   if (promotion.ends_at && Date.parse(promotion.ends_at) <= now) return 'Vencida';
@@ -95,8 +97,49 @@ export function parseOrder(value) {
   return order;
 }
 
+const mutationTimeout = 12000;
+
+async function confirmUpload(images, path, file) {
+  let timer;
+  try {
+    const { error } = await Promise.race([
+      images.upload(path, file, { contentType: file.type, upsert: false }),
+      new Promise((_, reject) => { timer = setTimeout(reject, mutationTimeout); }),
+    ]);
+    if (!error) return true;
+  } catch {
+    // La respuesta puede perderse después de que Storage haya creado el objeto.
+  } finally {
+    clearTimeout(timer);
+  }
+
+  try {
+    const { data, error } = await images.download(path, {}, {
+      cache: 'no-store', signal: AbortSignal.timeout(mutationTimeout),
+    });
+    if (error || data?.size !== file.size) return false;
+    const [uploaded, expected] = await Promise.all([data.arrayBuffer(), file.arrayBuffer()]);
+    const expectedBytes = new Uint8Array(expected);
+    return new Uint8Array(uploaded).every((byte, index) => byte === expectedBytes[index]);
+  } catch {
+    return false;
+  }
+}
+
+function matchesPayload(row, payload) {
+  // PostgREST puede devolver el mismo timestamptz con otro offset o formato.
+  const subMillisecond = (date) => (date.match(/\.(\d+)/)?.[1] ?? '').padEnd(6, '0').slice(3);
+  return Object.entries(payload).every(([key, value]) => {
+    const actual = row[key];
+    if (actual === value) return true;
+    return (key === 'starts_at' || key === 'ends_at') &&
+      typeof actual === 'string' && typeof value === 'string' &&
+      Date.parse(actual) === Date.parse(value) && subMillisecond(actual) === subMillisecond(value);
+  });
+}
+
 const columns = 'id,title,description,status,is_active,starts_at,ends_at,sort_order,image_path,image_alt,updated_at';
-export const withTimeout = (query) => query.abortSignal(AbortSignal.timeout(12000));
+export const withTimeout = (query) => query.abortSignal(AbortSignal.timeout(mutationTimeout));
 
 export function promotionRepository(client) {
   return imageEntryRepository(client, 'landing_promotions', columns, 'promotions', 'la promoción');
@@ -105,24 +148,6 @@ export function promotionRepository(client) {
 export function imageEntryRepository(client, tableName, columns, directory, entryName) {
   const table = () => client.from(tableName);
   const images = client.storage.from('landing-images');
-
-  async function removeUnused(path) {
-    if (!path) return false;
-    // Los productos antiguos pueden referenciar imágenes ajenas a este flujo.
-    if (directory === 'products' && !/^products\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(jpg|png|webp)$/.test(path)) return false;
-    try {
-      const references = await Promise.all([
-        withTimeout(client.from('landing_promotions').select('id').eq('image_path', path).limit(1)),
-        withTimeout(client.from('landing_featured_products').select('id').eq('image_path', path).limit(1)),
-      ]);
-      if (references.some(({ error, data }) => error || !data)) return true;
-      if (references.some(({ data }) => data.length)) return false;
-      const { error } = await images.remove([path]);
-      return Boolean(error);
-    } catch {
-      return true;
-    }
-  }
 
   return {
     async list() {
@@ -138,23 +163,25 @@ export function imageEntryRepository(client, tableName, columns, directory, entr
     },
 
     imageUrl(path) {
-      return images.getPublicUrl(path).data.publicUrl;
+      return isLandingImagePath(path, directory) ? images.getPublicUrl(path).data.publicUrl : null;
     },
 
-    async save(previous, payload, file, removeImage, isCurrent) {
-      let uploadedPath;
+    async save(operation, isCurrent) {
+      const { id, previous, file, removeImage } = operation;
+      let { payload } = operation;
       if (file) {
-        const extension = await validateImage(file);
-        if (!isCurrent()) return {};
-        const path = `${directory}/${crypto.randomUUID()}.${extension}`;
-        try {
-          const { error } = await images.upload(path, file, { contentType: file.type, upsert: false });
-          if (error) throw error;
-        } catch {
-          throw new Error('No pudimos confirmar la carga de la imagen. No se guardaron los cambios.');
+        if (!operation.imagePath) {
+          const extension = await validateImage(file);
+          operation.imagePath = `${directory}/${crypto.randomUUID()}.${extension}`;
         }
-        uploadedPath = path;
-        payload = { ...payload, image_path: path };
+        if (!isCurrent()) return {};
+        if (!operation.uploaded) {
+          operation.uploaded = await confirmUpload(images, operation.imagePath, file);
+          if (!operation.uploaded) {
+            return { error: 'No pudimos confirmar la carga. Volvé a guardar para reintentar la misma imagen.' };
+          }
+        }
+        payload = { ...payload, image_path: operation.imagePath };
       } else if (removeImage) {
         payload = { ...payload, image_path: null };
       }
@@ -163,49 +190,50 @@ export function imageEntryRepository(client, tableName, columns, directory, entr
       let result;
       try {
         const query = previous
-          ? table().update(payload).eq('id', previous.id).eq('updated_at', previous.updated_at)
-          : table().insert(payload);
+          ? table().update(payload).eq('id', id).eq('updated_at', previous.updated_at)
+          : table().insert({ ...payload, id });
         result = await withTimeout(query.select('id'));
       } catch {
-        // Conservar el objeto si el servidor pudo haber guardado la referencia.
+        // La escritura puede haberse confirmado aunque falte la respuesta.
       }
 
       if (!isCurrent()) return {};
-      const confirmed = result && !result.error && result.data?.length === 1;
-      if (!confirmed) {
-        const noMatch = !result?.error && result?.data?.length === 0;
-        const rejected = result?.error?.code &&
-          result.status >= 400 && result.status < 500 && result.status !== 408;
-        if (!noMatch && !rejected) {
-          return { refresh: true, error: 'No pudimos confirmar el guardado. Revisá el listado antes de volver a guardar.' };
+      const saved = { retainedImage: Boolean(previous?.image_path && (file || removeImage)) };
+      if (!result?.error && result?.data?.[0]?.id === id) return saved;
+
+      let observed;
+      try {
+        observed = await withTimeout(table().select(columns).eq('id', id).maybeSingle());
+      } catch {
+        // Reintentar con la misma clave y, para ediciones, el mismo updated_at.
+      }
+      if (!isCurrent()) return {};
+      if (observed && !observed.error) {
+        if (observed.data && matchesPayload(observed.data, payload)) return saved;
+        if ((!previous && observed.data) ||
+            (previous && observed.data?.updated_at !== previous.updated_at)) {
+          return { refresh: true, error: 'El registro cambió o ya no está disponible. Revisá el listado.' };
         }
-        const cleanupFailed = await removeUnused(uploadedPath);
-        return {
-          refresh: noMatch,
-          cleanupFailed,
-          error: noMatch
-            ? 'El registro cambió o ya no está disponible. Volvé a abrirlo para editar.'
-            : `No pudimos guardar ${entryName}. Revisá los datos y tus permisos.`,
-        };
       }
 
-      return {
-        cleanupFailed: (uploadedPath || removeImage) ? await removeUnused(previous?.image_path) : false,
-      };
+      const rejected = result?.error?.code && result.status >= 400 && result.status < 500 &&
+        result.status !== 408 && result.error.code !== '23505';
+      if (rejected && !operation.uncertain) {
+        return { error: `No pudimos guardar ${entryName}. Revisá los datos y tus permisos.` };
+      }
+      operation.uncertain = true;
+      return { error: 'No pudimos confirmar el guardado. Volvé a guardar para reintentar la misma operación.' };
     },
 
-    async remove(promotion, isCurrent) {
-      let result;
+    async remove(entry) {
       try {
-        result = await withTimeout(table().delete().eq('id', promotion.id)
-          .eq('updated_at', promotion.updated_at).select('id'));
+        const { data, error } = await withTimeout(table().delete().eq('id', entry.id)
+          .eq('updated_at', entry.updated_at).select('id'));
+        if (!error && data?.length === 1) return { retainedImage: Boolean(entry.image_path) };
       } catch {
-        // Sin una respuesta confirmada, la imagen puede seguir en uso.
+        // Una revisión perdida se comprueba en el listado.
       }
-      if (result?.error || result?.data?.length !== 1) {
-        return { refresh: true, error: 'No pudimos confirmar la eliminación. Revisá el listado y tus permisos.' };
-      }
-      return { cleanupFailed: isCurrent() && await removeUnused(promotion.image_path) };
+      return { refresh: true, error: 'No pudimos confirmar la eliminación. Revisá el listado y tus permisos.' };
     },
   };
 }
