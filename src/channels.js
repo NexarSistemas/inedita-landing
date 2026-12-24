@@ -6,7 +6,6 @@ export const channels = {
   },
   whatsapp: {
     label: 'WhatsApp',
-    url: null,
-    pending: 'El número de WhatsApp está pendiente de configuración.',
+    url: 'https://wa.me/5492646719461',
   },
 };

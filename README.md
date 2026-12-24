@@ -12,5 +12,5 @@ Desde la raíz del repositorio, ejecutá `python -m http.server 8000 --bind 127.
 
 - `index.html` organiza las secciones, los enlaces de Instagram y los datos de ubicación y envíos marcados como demostrativos.
 - `assets/` contiene los estilos y las imágenes originales.
-- `src/channels.js` permite cargar las URL HTTPS de Tiendanube y WhatsApp cuando estén confirmadas. Con valores `null`, la página muestra el estado pendiente de esos canales.
+- `src/channels.js` configura el WhatsApp oficial y permite cargar la URL HTTPS de Tiendanube cuando esté confirmada. Con un valor `null`, la página muestra el estado pendiente del canal.
 - `src/promotions.js` devuelve la promoción de muestra a través de `listPromotions()`. Una futura fuente de Supabase puede implementar esa función asincrónica y devolver los campos `title`, `description` e `isDemo` para que `src/main.js` renderice el contenido.
