@@ -54,3 +54,38 @@ commit;
 La reversión conserva las cuentas de Auth, los perfiles y los demás objetos de Fidelización. Evitar `CASCADE` en el rollback para detectar dependencias añadidas después de esta fase.
 
 Documentación consultada de Supabase: [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Data API](https://supabase.com/docs/guides/api/securing-your-api), [creación y límites de buckets](https://supabase.com/docs/guides/storage/buckets/creating-buckets) y [control de acceso a Storage](https://supabase.com/docs/guides/storage/security/access-control).
+
+## Fase 2 · acceso al administrador
+
+Servir el repositorio por HTTP y abrir `/admin/` en local. En GitHub Pages,
+funciona en `/inedita-landing/admin/` y en `/admin/` cuando se usa dominio propio.
+Las secciones usan fragmentos, por ejemplo `admin/#promociones`. La configuración
+del navegador está en `admin/config.js` y usa solamente la URL del proyecto y su
+clave publicable. El SDK carga desde jsDelivr con versión fija e integridad SRI.
+
+Para habilitar el panel en un entorno, aplicar allí primero la fase 1 y luego
+la migración incremental `*_landing_admin_login.sql`. La RPC
+`public.landing_admin_authorized()` devuelve sólo la autorización de la sesión
+actual y se concede a `authenticated`. Reutiliza la comprobación privada de
+RLS y no concede acceso a `landing_admin_users`. El resto del control de datos
+sigue en RLS. Si la RPC falta o falla, el panel queda cerrado.
+
+El SDK conserva la sesión en el navegador bajo una clave propia del administrador.
+El panel consulta la RPC al restaurar la sesión, iniciar sesión, recibir un
+cambio de Auth, volver a una pestaña visible o cambiar de sección. El cierre
+de sesión tiene alcance local. No se cambia la configuración de Auth de
+Fidelización. La etiqueta robots pide a los buscadores que no indexen el panel;
+el HTML estático puede servirse públicamente y la autorización se verifica en
+la base.
+
+En Supabase local, ejecutar `supabase/tests/landing_admin_login_security.sql`
+con `psql -v ON_ERROR_STOP=1` después de ambas migraciones. Para la prueba de
+integración por navegador, dirigir `admin/config.js` a una instancia de prueba
+en una copia local y comprobar el acceso con cuentas activa, común y
+desactivada. Verificar restauración tras recargar, cierre de sesión local,
+credenciales incorrectas y rechazo cuando no responde la RPC. Las pruebas
+reales de Storage y del trigger de Fidelización siguen pendientes.
+
+Para revertir sólo la fase 2, retirar el acceso estático y versionar una
+migración compensatoria con
+`drop function public.landing_admin_authorized();`. La fase 1 se conserva.
