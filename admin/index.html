@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#f8f5ef">
+  <title>Administrador | INÉDITA San Juan</title>
+  <link rel="icon" href="../assets/img/logo.png" type="image/png">
+  <link rel="stylesheet" href="./admin.css">
+  <script defer crossorigin="anonymous"
+    src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"
+    integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"></script>
+  <script defer src="./admin.js"></script>
+</head>
+<body>
+  <header class="header">
+    <div class="shell header-inner">
+      <a class="brand" href="../">
+        <img src="../assets/img/logo.png" width="48" height="48" alt="">
+        <span><strong>INÉDITA</strong><small>SAN JUAN</small></span>
+      </a>
+      <span class="header-label">Administración</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <noscript><p class="notice">Activá JavaScript para usar el administrador.</p></noscript>
+    <p class="notice" id="status" role="status">Conectando con el administrador…</p>
+    <p class="notice error" id="error" role="alert" hidden></p>
+    <button class="button secondary" id="retry-signout" type="button" hidden>Reintentar cierre de sesión</button>
+
+    <section class="card login" id="login" aria-labelledby="login-title" hidden>
+      <h1 id="login-title">Iniciar sesión</h1>
+      <p>Ingresá con tu cuenta de administración de INÉDITA.</p>
+      <form method="post" id="login-form">
+        <fieldset id="credentials" disabled>
+          <label for="email">Correo electrónico</label>
+          <input name="email" id="email" type="email" autocomplete="username" required>
+          <label for="password">Contraseña</label>
+          <input name="password" id="password" type="password" autocomplete="current-password" required>
+          <button class="button" type="submit">Ingresar</button>
+        </fieldset>
+      </form>
+    </section>
+
+    <div class="panel" id="panel" hidden>
+      <nav class="card menu" aria-label="Secciones del administrador">
+        <a href="#inicio">Inicio</a>
+        <a href="#promociones">Promociones</a>
+        <a href="#productos">Productos</a>
+        <a href="#contenido">Contenido</a>
+        <button class="button secondary" id="signout" type="button">Cerrar sesión</button>
+      </nav>
+      <section class="card section" aria-labelledby="section-title">
+        <h1 id="section-title" tabindex="-1"></h1>
+        <p id="section-detail"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,182 @@
+(() => {
+  const login = document.querySelector('#login');
+  const form = document.querySelector('#login-form');
+  const credentials = document.querySelector('#credentials');
+  const panel = document.querySelector('#panel');
+  const status = document.querySelector('#status');
+  const error = document.querySelector('#error');
+  const retrySignout = document.querySelector('#retry-signout');
+  const heading = document.querySelector('#section-title');
+  const sections = new Map([
+    ['inicio', ['Inicio', 'Elegí una sección para abrir su espacio de administración.']],
+    ['promociones', ['Promociones', 'La edición de promociones estará disponible en una próxima etapa.']],
+    ['productos', ['Productos', 'La edición de productos destacados estará disponible en una próxima etapa.']],
+    ['contenido', ['Contenido', 'La edición del contenido de la landing estará disponible en una próxima etapa.']],
+  ]);
+
+  let client;
+  let hasSession = false;
+  let authAction = false;
+  let logoutPending = false;
+  let revision = 0;
+
+  function showNotice(element, message = '') {
+    element.textContent = message;
+    element.hidden = !message;
+  }
+
+  function showLogin(message = '') {
+    panel.hidden = true;
+    retrySignout.textContent = 'Cerrar sesión';
+    retrySignout.hidden = !hasSession;
+    login.hidden = false;
+    credentials.disabled = false;
+    showNotice(status);
+    showNotice(error, message);
+  }
+
+  function renderSection() {
+    const hash = window.location.hash.slice(1);
+    const section = sections.has(hash) ? hash : 'inicio';
+    const [title, detail] = sections.get(section);
+    heading.textContent = title;
+    document.querySelector('#section-detail').textContent = detail;
+    for (const link of panel.querySelectorAll('nav a')) {
+      if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+  }
+
+  async function verifyAccess(focusHeading = false) {
+    if (!hasSession || authAction || logoutPending) return;
+    const check = ++revision;
+    login.hidden = true;
+    panel.hidden = true;
+    showNotice(error);
+    showNotice(status, 'Verificando permisos…');
+
+    let result;
+    try {
+      result = await client.rpc('landing_admin_authorized')
+        .abortSignal(AbortSignal.timeout(12000));
+    } catch {
+      // Un fallo de conexión nunca habilita el panel.
+    }
+    if (revision !== check) return;
+
+    if (result?.error || typeof result?.data !== 'boolean') {
+      showLogin('No pudimos verificar tus permisos. Volvé a ingresar para reintentar.');
+      return;
+    }
+    if (!result.data) {
+      await signOut('Esta cuenta no tiene acceso administrativo activo.');
+      return;
+    }
+
+    showNotice(status);
+    renderSection();
+    panel.hidden = false;
+    if (focusHeading) heading.focus();
+  }
+
+  async function signOut(message = '') {
+    if (authAction) return;
+    authAction = true;
+    logoutPending = true;
+    ++revision;
+    panel.hidden = true;
+    login.hidden = true;
+    retrySignout.hidden = true;
+    showNotice(error);
+    showNotice(status, 'Cerrando sesión…');
+    try {
+      const result = await client.auth.signOut({ scope: 'local' });
+      if (result.error) throw result.error;
+      hasSession = false;
+      logoutPending = false;
+      showLogin(message);
+      document.querySelector('#email').focus();
+    } catch {
+      showNotice(status);
+      showNotice(error, 'No pudimos confirmar el cierre de sesión. Volvé a intentarlo.');
+      retrySignout.textContent = 'Reintentar cierre de sesión';
+      retrySignout.hidden = false;
+      retrySignout.focus();
+    } finally {
+      authAction = false;
+    }
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (authAction || credentials.disabled) return;
+    const email = form.elements.email.value.trim();
+    const password = form.elements.password.value;
+    form.elements.password.value = '';
+    authAction = true;
+    ++revision;
+    credentials.disabled = true;
+    showNotice(error);
+    showNotice(status, 'Iniciando sesión…');
+
+    try {
+      const { data, error: signInError } = await client.auth.signInWithPassword({ email, password });
+      if (signInError || !data.session) {
+        const rejected = ['invalid_credentials', 'email_not_confirmed', 'user_banned'].includes(signInError?.code);
+        showLogin(rejected
+          ? 'No pudimos iniciar sesión con esos datos. Revisá el correo y la contraseña.'
+          : 'No pudimos iniciar sesión. Intentá nuevamente en unos minutos.');
+        return;
+      }
+      hasSession = true;
+    } catch {
+      showLogin('No pudimos conectar con el servicio de acceso. Intentá nuevamente.');
+      return;
+    } finally {
+      authAction = false;
+    }
+    await verifyAccess(true);
+  });
+
+  document.querySelector('#signout').addEventListener('click', () => void signOut());
+  retrySignout.addEventListener('click', () => void signOut());
+  window.addEventListener('hashchange', () => {
+    if (!panel.hidden) void verifyAccess(true);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !panel.hidden) void verifyAccess();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && !panel.hidden) void verifyAccess();
+  });
+
+  async function start() {
+    try {
+      const { supabaseUrl, supabasePublishableKey } = await import('./config.js');
+      client = window.supabase.createClient(supabaseUrl, supabasePublishableKey, {
+        auth: {
+          storageKey: 'inedita-landing-admin-auth',
+          detectSessionInUrl: false,
+        },
+      });
+      client.auth.onAuthStateChange((event, session) => {
+        if (authAction || logoutPending || !['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) return;
+        const change = ++revision;
+        hasSession = Boolean(session);
+        panel.hidden = true;
+        // Espera a que Auth libere su bloqueo antes de consultar la RPC.
+        setTimeout(() => {
+          if (change !== revision) return;
+          if (hasSession) void verifyAccess();
+          else showLogin();
+        }, 0);
+      });
+    } catch {
+      login.hidden = true;
+      showNotice(status);
+      showNotice(error, 'No pudimos cargar el servicio de acceso. Recargá la página para reintentar.');
+    }
+  }
+
+  void start();
+})();
