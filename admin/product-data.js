@@ -1,6 +1,5 @@
+import { isTiendanubeUrl } from '../src/channels.js';
 import { imageEntryRepository, parseOrder } from './promotion-data.js';
-
-const storeUrl = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.mitiendanube\.com\/[^\s\u0000-\u001f\u007f\\]*$/u;
 
 export const productStatuses = new Map([
   ['draft', 'Borrador'],
@@ -12,7 +11,7 @@ export function productPayload(fields) {
   const title = fields.title.trim();
   const url = fields.tiendanube_url;
   if (!title || [...title].length > 160) throw new Error('Ingresá un título de hasta 160 caracteres.');
-  if ([...url].length > 2048 || !storeUrl.test(url) || url !== url.trim()) {
+  if (!isTiendanubeUrl(url)) {
     throw new Error('Ingresá un enlace HTTPS de una tienda en mitiendanube.com, con la barra después del dominio.');
   }
   if (!productStatuses.has(fields.status)) throw new Error('Elegí un estado válido.');

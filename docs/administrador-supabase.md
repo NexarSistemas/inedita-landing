@@ -156,9 +156,59 @@ En /admin/#contenido se editan los cinco campos permitidos. Las migraciones
 crean la tabla vacía. El primer guardado inicializa la fila de esa clave fija.
 El esquema guarda una sola versión por clave. Guardar un borrador reemplaza el
 valor anterior y lo retira de la lectura pública, al igual que desactivar.
-Publicar hace que el texto guardado quede disponible por RLS. La landing
-todavía usa sus propios textos.
+Publicar hace que el texto guardado quede disponible por RLS. La fase 5
+usa estos valores en la landing y conserva un texto de respaldo por clave.
 
 Ejecutar node --test tests/featured-content.test.mjs para validar los datos
 del formulario y node --test tests/promotion-data.test.mjs para comprobar la
 lógica compartida con promociones.
+
+## Fase 5 · lectura pública en la landing
+
+La página carga el HTML original primero. Consulta las tres tablas en paralelo
+con el SDK fijado en el administrador, la clave publicable y un cliente sin
+sesión persistente. RLS controla qué filas puede leer. La carga de datos tiene
+un presupuesto de cinco segundos, incluida la carga del SDK. Cada lectura
+puede completar independientemente. La landing consulta los datos al abrirse.
+
+- Portada: `hero_title` y `hero_description`.
+- Local: `location_address`, `location_note` y `shipping_note`.
+- Promociones y productos: orden ascendente por `sort_order` e `id`.
+  La sección de promociones aparece si la lectura devuelve alguna vigente.
+  Los productos con un enlace válido se agregan a la colección bajo
+  «Productos en Tiendanube». La selección fotográfica original conserva sus
+  enlaces internos.
+- Las imágenes usan rutas relativas al bucket público `landing-images`.
+  Si falla una imagen, se conserva la información de la publicación y el
+  enlace del producto. Los objetos del bucket son públicos desde la carga,
+  como se documenta en las fases 3 y 4.
+
+### Validación ejecutada
+
+- **Código y base local.** `node --test tests/*.test.mjs` y
+  `git diff --check`. Las tres migraciones y las tres pruebas SQL existentes
+  pasaron en PostgreSQL embebido (PGlite) con tablas y roles de infraestructura
+  de prueba. Se comprobó la visibilidad por RLS y el acceso administrativo
+  en la base local.
+- **Navegador con respuestas simuladas.** Chromium ejecutó el SDK real
+  2.121.0 y la landing bajo `/` y `/inedita-landing/`, a 320, 390, 768 y
+  1440 px. Se probaron los cinco textos, borradores, promociones programadas,
+  pausadas y vencidas, productos inactivos, orden y paginación, URLs seguras
+  de Tiendanube, rutas inválidas y fallos de imagen. También se simularon
+  lecturas vacías, respuestas inválidas, fallos de red y solicitudes
+  pendientes, además del inicio y cierre de sesión y la navegación del
+  administrador. La consulta pública conservó el rol anónimo aun con sesión
+  administrativa en el mismo navegador.
+
+### Pendientes para la validación final
+
+- Repetir las lecturas anónimas de PostgREST y la descarga de imágenes con datos
+  de prueba en una instancia autorizada. El proxy de este entorno rechazó las
+  solicitudes al proyecto real. Confirmar la visibilidad de cada estado y
+  verificar el inicio de sesión y los flujos del administrador contra esa
+  instancia.
+- Verificar el despliegue en GitHub Pages bajo `/inedita-landing/` y en el
+  dominio propio, y abrir los enlaces de los productos publicados para
+  comprobar su destino y disponibilidad en Tiendanube. Las pruebas locales
+  reprodujeron ambas rutas y usaron enlaces de ejemplo.
+- Mantener `noindex,nofollow` hasta contar con autorización comercial.
