@@ -1,0 +1,311 @@
+import {
+  dateInputValue, formatDate, promotionPayload, promotionRepository, promotionStatus, validateImage,
+} from './promotion-data.js';
+
+export function mountPromotions(client, showNotice) {
+  const root = document.querySelector('#promotions');
+  const find = (selector) => root.querySelector(selector);
+  const form = find('#promotion-form');
+  const fields = form.elements;
+  const fieldset = find('#promotion-fields');
+  const title = find('#promotion-form-title');
+  const saveButton = find('[type=submit]');
+  const actions = find('#promotions-actions');
+  const list = find('#promotion-list');
+  const createButton = find('#new-promotion');
+  const reloadButton = find('#reload-promotions');
+  const removeImageButton = find('#remove-promotion-image');
+  const status = find('#promotions-status');
+  const error = find('#promotions-error');
+  const warning = find('#promotions-warning');
+  const imageError = find('#promotion-image-error');
+  const preview = find('#promotion-preview');
+  const repository = promotionRepository(client);
+
+  let previous = null;
+  let file = null;
+  let removeImage = false;
+  let previewUrl;
+  let imageRevision = 0;
+  let validatingImage = false;
+  let revision = 0;
+  let busy = false;
+  let loading = false;
+  let loaded = false;
+  let timer;
+  let editorOpener;
+
+  function setBusy(value) {
+    busy = value;
+    fieldset.disabled = value;
+    actions.inert = value;
+    list.inert = value;
+    root.setAttribute('aria-busy', String(value));
+  }
+
+  function updatePreview() {
+    saveButton.disabled = validatingImage;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = file ? URL.createObjectURL(file) : undefined;
+    const path = !removeImage && previous?.image_path;
+    const url = previewUrl || (path && repository.imageUrl(path));
+    preview.hidden = !url;
+    if (url) preview.src = url;
+    else preview.removeAttribute('src');
+    removeImageButton.hidden = !url && !fields.image.value;
+    fields.image_alt.disabled = !url;
+    preview.alt = fields.image_alt.value;
+  }
+
+  function closeEditor(restoreFocus = false) {
+    imageRevision++;
+    validatingImage = false;
+    file = null;
+    removeImage = false;
+    previous = null;
+    form.reset();
+    fields.image.setCustomValidity('');
+    showNotice(imageError);
+    updatePreview();
+    form.hidden = true;
+    actions.hidden = false;
+    list.hidden = false;
+    if (restoreFocus) editorOpener?.focus();
+    editorOpener = null;
+  }
+
+  function openEditor(promotion, opener) {
+    editorOpener = opener;
+    previous = promotion;
+    fields.title.value = promotion?.title ?? '';
+    fields.description.value = promotion?.description ?? '';
+    fields.status.value = promotion?.status === 'published' && !promotion.is_active ? 'paused' : (promotion?.status ?? 'draft');
+    fields.sort_order.value = promotion?.sort_order ?? 0;
+    fields.starts_at.value = dateInputValue(promotion?.starts_at);
+    fields.ends_at.value = dateInputValue(promotion?.ends_at);
+    fields.image_alt.value = promotion?.image_alt ?? '';
+    title.textContent = promotion ? 'Editar promoción' : 'Nueva promoción';
+    showNotice(error);
+    showNotice(warning);
+    showNotice(status);
+    updatePreview();
+    actions.hidden = true;
+    list.hidden = true;
+    form.hidden = false;
+    title.focus();
+  }
+
+  function renderList(promotions) {
+    clearInterval(timer);
+    list.replaceChildren();
+    const badges = [];
+    for (const promotion of promotions) {
+      const item = document.createElement('li');
+      item.className = 'promotion-item card';
+      const heading = document.createElement('h2');
+      heading.textContent = promotion.title;
+      const badge = document.createElement('span');
+      badge.className = 'promotion-badge';
+      badges.push({ badge, promotion });
+      const description = document.createElement('p');
+      description.className = 'promotion-description';
+      description.textContent = promotion.description;
+      const schedule = document.createElement('p');
+      schedule.className = 'promotion-schedule';
+      schedule.textContent = `Inicio: ${formatDate(promotion.starts_at)} · Vencimiento: ${formatDate(promotion.ends_at)} · Orden: ${promotion.sort_order}`;
+
+      const controls = document.createElement('div');
+      controls.className = 'promotion-actions';
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'button secondary';
+      edit.textContent = 'Editar';
+      edit.setAttribute('aria-label', `Editar ${promotion.title}`);
+      edit.addEventListener('click', () => openEditor(promotion, edit));
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'button secondary error';
+      remove.textContent = 'Eliminar';
+      remove.setAttribute('aria-label', `Eliminar ${promotion.title}`);
+      remove.addEventListener('click', () => void deletePromotion(promotion));
+      controls.append(edit, remove);
+      item.append(heading, badge, description, schedule, controls);
+      list.append(item);
+    }
+
+    const updateStates = () => {
+      const now = Date.now();
+      for (const { badge, promotion } of badges) badge.textContent = promotionStatus(promotion, now);
+    };
+    updateStates();
+    if (badges.length) timer = setInterval(updateStates, 1000);
+  }
+
+  async function loadList(message = '') {
+    if (loading) return;
+    const current = revision;
+    loading = true;
+    reloadButton.disabled = true;
+    createButton.disabled = true;
+    renderList([]);
+    showNotice(status, message || 'Cargando promociones…');
+    try {
+      const rows = await repository.list();
+      if (current !== revision) return;
+      loaded = true;
+      renderList(rows);
+      showNotice(status, [message, rows.length ? '' : 'Todavía no hay promociones.'].filter(Boolean).join(' '));
+    } catch {
+      if (current !== revision) return;
+      loaded = false;
+      showNotice(status, message);
+      const loadError = 'No pudimos cargar el listado. Intentá actualizarlo.';
+      showNotice(error, error.hidden ? loadError : `${error.textContent} ${loadError}`);
+    } finally {
+      if (current === revision) {
+        loading = false;
+        reloadButton.disabled = false;
+        createButton.disabled = false;
+      }
+    }
+  }
+
+  function reportResult(result) {
+    showNotice(error, result.error);
+    showNotice(warning, result.cleanupFailed
+      ? 'No pudimos completar la limpieza de una imagen. Puede seguir disponible por su enlace público.'
+      : '');
+  }
+
+  async function deletePromotion(promotion) {
+    if (busy || !window.confirm(`¿Eliminar “${promotion.title}”? Esta acción es definitiva.`)) return;
+    const current = revision;
+    setBusy(true);
+    showNotice(status, 'Eliminando promoción…');
+    showNotice(error);
+    showNotice(warning);
+    const result = await repository.remove(promotion, () => current === revision);
+    if (current !== revision) return;
+    setBusy(false);
+    reportResult(result);
+    await loadList(result.error ? '' : 'Promoción eliminada.');
+    if (current === revision && !root.hidden) createButton.focus();
+  }
+
+  fields.image.addEventListener('change', async () => {
+    const currentImage = ++imageRevision;
+    const candidate = fields.image.files[0];
+    file = null;
+    validatingImage = Boolean(candidate);
+    fields.image.setCustomValidity('');
+    showNotice(imageError);
+    updatePreview();
+    if (!candidate) return;
+    try {
+      await validateImage(candidate);
+      const bitmap = await createImageBitmap(candidate);
+      bitmap.close();
+      if (currentImage !== imageRevision) return;
+      file = candidate;
+      removeImage = false;
+    } catch (failure) {
+      if (currentImage !== imageRevision) return;
+      const message = failure instanceof DOMException ? 'No pudimos abrir la imagen.' : failure.message;
+      fields.image.setCustomValidity(message);
+      showNotice(imageError, message);
+    } finally {
+      if (currentImage === imageRevision) {
+        validatingImage = false;
+        updatePreview();
+      }
+    }
+  });
+
+  removeImageButton.addEventListener('click', () => {
+    imageRevision++;
+    validatingImage = false;
+    file = null;
+    removeImage = Boolean(previous?.image_path);
+    fields.image.value = '';
+    fields.image_alt.value = '';
+    fields.image.setCustomValidity('');
+    showNotice(imageError);
+    updatePreview();
+    fields.image.focus();
+  });
+
+  fields.image_alt.addEventListener('input', () => { preview.alt = fields.image_alt.value; });
+  preview.addEventListener('error', () => {
+    if (!preview.hidden) showNotice(imageError, 'No pudimos mostrar la vista previa de la imagen.');
+  });
+  createButton.addEventListener('click', () => openEditor(null, createButton));
+  find('#cancel-promotion').addEventListener('click', () => closeEditor(true));
+  reloadButton.addEventListener('click', () => {
+    showNotice(error);
+    showNotice(warning);
+    void loadList();
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (busy || validatingImage) return;
+    const current = revision;
+    const input = Object.fromEntries(new FormData(form));
+    let payload;
+    try {
+      payload = promotionPayload(input, previous, Boolean(file || (!removeImage && previous?.image_path)));
+    } catch (failure) {
+      showNotice(error, failure.message);
+      error.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+
+    setBusy(true);
+    showNotice(error);
+    showNotice(warning);
+    showNotice(status, 'Guardando promoción…');
+    let result;
+    try {
+      result = await repository.save(previous, payload, file, removeImage, () => current === revision);
+    } catch (failure) {
+      result = { error: failure.message };
+    }
+    if (current !== revision) return;
+    setBusy(false);
+    reportResult(result);
+    if (!result.error || result.refresh) {
+      closeEditor();
+      await loadList(result.error ? '' : 'Promoción guardada.');
+      if (current === revision && !root.hidden) createButton.focus();
+    } else {
+      showNotice(status);
+      error.scrollIntoView({ block: 'nearest' });
+    }
+  });
+
+  closeEditor();
+  showNotice(status);
+  showNotice(error);
+  showNotice(warning);
+
+  return {
+    setVisible(visible) {
+      root.hidden = !visible;
+      if (visible && !loaded && !loading && form.hidden) void loadList();
+    },
+    reset() {
+      revision++;
+      loading = false;
+      loaded = false;
+      createButton.disabled = true;
+      reloadButton.disabled = false;
+      setBusy(false);
+      renderList([]);
+      closeEditor();
+      showNotice(status);
+      showNotice(error);
+      showNotice(warning);
+      root.hidden = true;
+    },
+  };
+}

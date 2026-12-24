@@ -9,12 +9,14 @@
   const heading = document.querySelector('#section-title');
   const sections = new Map([
     ['inicio', ['Inicio', 'Elegí una sección para abrir su espacio de administración.']],
-    ['promociones', ['Promociones', 'La edición de promociones estará disponible en una próxima etapa.']],
+    ['promociones', ['Promociones', 'Gestioná las publicaciones y su vigencia.']],
     ['productos', ['Productos', 'La edición de productos destacados estará disponible en una próxima etapa.']],
     ['contenido', ['Contenido', 'La edición del contenido de la landing estará disponible en una próxima etapa.']],
   ]);
 
   let client;
+  let promotions;
+  let userId;
   let hasSession = false;
   let authAction = false;
   let logoutPending = false;
@@ -27,6 +29,7 @@
 
   function showLogin(message = '') {
     panel.hidden = true;
+    promotions?.reset();
     retrySignout.textContent = 'Cerrar sesión';
     retrySignout.hidden = !hasSession;
     login.hidden = false;
@@ -40,6 +43,7 @@
     const section = sections.has(hash) ? hash : 'inicio';
     const [title, detail] = sections.get(section);
     heading.textContent = title;
+    promotions.setVisible(section === 'promociones');
     document.querySelector('#section-detail').textContent = detail;
     for (const link of panel.querySelectorAll('nav a')) {
       if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
@@ -84,6 +88,7 @@
     authAction = true;
     logoutPending = true;
     ++revision;
+    promotions.reset();
     panel.hidden = true;
     login.hidden = true;
     retrySignout.hidden = true;
@@ -93,6 +98,7 @@
       const result = await client.auth.signOut({ scope: 'local' });
       if (result.error) throw result.error;
       hasSession = false;
+      userId = undefined;
       logoutPending = false;
       showLogin(message);
       document.querySelector('#email').focus();
@@ -129,6 +135,7 @@
         return;
       }
       hasSession = true;
+      userId = data.session.user.id;
     } catch {
       showLogin('No pudimos conectar con el servicio de acceso. Intentá nuevamente.');
       return;
@@ -159,9 +166,13 @@
           detectSessionInUrl: false,
         },
       });
+      const { mountPromotions } = await import('./admin-promotions.js');
+      promotions = mountPromotions(client, showNotice);
       client.auth.onAuthStateChange((event, session) => {
         if (authAction || logoutPending || !['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) return;
         const change = ++revision;
+        if (session?.user.id !== userId) promotions.reset();
+        userId = session?.user.id;
         hasSession = Boolean(session);
         panel.hidden = true;
         // Espera a que Auth libere su bloqueo antes de consultar la RPC.
