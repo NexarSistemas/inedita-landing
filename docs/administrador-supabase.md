@@ -1,0 +1,56 @@
+# Administrador de INÉDITA · fase 1
+
+La migración crea cuatro tablas vacías, las políticas y el bucket `landing-images`. El proyecto previsto es `voacuvlwbblgavtwytze`. Esta fase prepara el esquema en Git. Para una futura puesta en marcha, revisar primero el historial de migraciones y los objetos existentes en el entorno de destino. El repositorio de la landing no contiene las migraciones de Fidelización. Una colisión de nombres o del bucket aborta la transacción en lugar de reemplazar objetos.
+
+## Acceso y configuración
+
+- `anon` y usuarios autenticados sin acceso administrativo leen sólo registros publicados y activos. En promociones se exige además `starts_at <= ahora < ends_at` para los límites informados. Las fechas son `timestamptz`. Usar `sort_order, id` para ordenar promociones y productos.
+- Administradores activos pueden leer y editar los tres recursos, incluidos borradores y pausados. La condición se consulta en la base en cada nueva sentencia. Los roles de la API carecen de permisos sobre `landing_admin_users`. El rol propietario de base es la vía operativa para gestionar la lista.
+- Las claves iniciales son `hero_title`, `hero_description`, `location_address`, `location_note` y `shipping_note`. Guardar texto plano y renderizarlo como texto en el futuro panel. Para sumar claves, versionar la restricción.
+- Los productos aceptan HTTPS bajo un subdominio de `mitiendanube.com`. Antes de admitir un dominio personalizado, verificar que sea de la tienda y ampliar la lista mediante otra migración. `image_path` es la ruta relativa dentro del bucket y no establece una relación con Storage.
+- Para la futura conexión, comprobar que `public` esté expuesto en Data API y mantener `landing_private` fuera de los esquemas expuestos. Usar una clave publicable y la sesión del usuario. La migración define grants por tabla y usa los grants de Storage que Supabase ya administra.
+- Storage admite `image/jpeg`, `image/png` y `image/webp` según el tipo MIME y limita cada archivo a 5 MiB (5.242.880 bytes). La descarga por URL pública está disponible desde la carga, aunque la fila que referencia la imagen sea un borrador. Subir únicamente imágenes aptas para difusión pública. El límite MIME no sustituye una inspección del contenido. La política de este bucket permite listar y editar objetos a administradores activos. Las guardas de escritura se limitan al bucket de esta fase.
+
+## Alta y baja administrativas
+
+Crear o invitar la cuenta desde Auth con el flujo normal del proyecto. Verificar la identidad y copiar su UUID desde Auth. Ejecutar con el rol propietario, sustituyendo el marcador por el UUID confirmado:
+
+```sql
+insert into public.landing_admin_users (user_id, is_active)
+values ('<uuid-confirmado>'::uuid, true)
+on conflict (user_id) do update set is_active = excluded.is_active;
+```
+
+Para quitar el acceso, cambiar `is_active` a `false` para ese UUID. Una sesión existente pierde el permiso de administrador en su siguiente consulta. El borrado de la cuenta Auth también quita la membresía mediante la clave foránea, pero tiene efectos fuera de la landing.
+
+En el proyecto existe `on_auth_user_created_profile`. Después de insertar una cuenta en `auth.users`, este trigger ejecuta `private.handle_new_user_profile()` y crea el perfil de Fidelización. Una cuenta administrativa nueva sigue ese flujo y aparece en Fidelización. Si se autoriza una cuenta existente, el alta en la lista administrativa no inserta de nuevo en Auth. El perfil y sus datos no otorgan permisos del administrador. Si falla el trigger, resolver el alta en el flujo existente de Fidelización antes de asignar el permiso.
+
+## Validación aislada
+
+En un Supabase **local descartable** (CLI inicializada fuera del checkout si hace falta), ejecutar la migración y luego `supabase/tests/landing_admin_security.sql` con `psql -v ON_ERROR_STOP=1` usando la URL del Postgres local. La suite revierte los datos de prueba. Para una prueba de convivencia con Fidelización, usar un entorno aislado que ya tenga instalado su esquema y su trigger. Si el trigger requiere datos adicionales de alta, crear los dos usuarios de prueba vía Auth y adaptar los UUID del fixture.
+
+Además, probar mediante la API de Storage local con sesiones de administrador activo, usuario común y administrador dado de baja. Comprobar carga, actualización y borrado autorizados, descarga pública del objeto por URL, rechazo de SVG y archivos de más de 5.242.880 bytes, y que un traslado desde otro bucket no eluda el permiso. Verificar también que una cuenta invitada genere su perfil de Fidelización y que la invitación no conceda acceso administrativo por sí sola.
+
+## Rollback
+
+Antes de revertir, coordinar una ventana sin cargas y respaldar las cuatro tablas y las imágenes que deban conservarse. Vaciar y eliminar **sólo** `landing-images` con Dashboard o API de Storage para que se borren también los archivos. Si el bucket no se puede eliminar, detener el rollback e investigar. Luego versionar esta reversión como una migración compensatoria si la original ya figura en el historial:
+
+```sql
+begin;
+drop policy if exists landing_images_admin_manage on storage.objects;
+drop policy if exists landing_images_insert_guard on storage.objects;
+drop policy if exists landing_images_update_guard on storage.objects;
+drop policy if exists landing_images_delete_guard on storage.objects;
+drop table public.landing_site_content;
+drop table public.landing_featured_products;
+drop table public.landing_promotions;
+drop table public.landing_admin_users;
+drop function landing_private.set_timestamps();
+drop function landing_private.is_active_admin();
+drop schema landing_private;
+commit;
+```
+
+La reversión conserva las cuentas de Auth, los perfiles y los demás objetos de Fidelización. Evitar `CASCADE` en el rollback para detectar dependencias añadidas después de esta fase.
+
+Documentación consultada de Supabase: [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Data API](https://supabase.com/docs/guides/api/securing-your-api), [creación y límites de buckets](https://supabase.com/docs/guides/storage/buckets/creating-buckets) y [control de acceso a Storage](https://supabase.com/docs/guides/storage/security/access-control).
