@@ -72,10 +72,7 @@ export function promotionPayload(fields, previous, hasImage) {
   if (!title || count(title) > 160) throw new Error('Ingresá un título de hasta 160 caracteres.');
   if (!description || count(description) > 2000) throw new Error('Ingresá una descripción de hasta 2000 caracteres.');
   if (count(imageAlt) > 250) throw new Error('El texto alternativo admite hasta 250 caracteres.');
-  const order = Number(fields.sort_order);
-  if (!fields.sort_order.trim() || !Number.isInteger(order) || order < 0 || order > 2147483647) {
-    throw new Error('El orden debe ser un número entero entre 0 y 2147483647.');
-  }
+  const order = parseOrder(fields.sort_order);
   const startsAt = parseDateInput(fields.starts_at, previous?.starts_at);
   const endsAt = parseDateInput(fields.ends_at, previous?.ends_at);
   if (startsAt && endsAt &&
@@ -90,18 +87,32 @@ export function promotionPayload(fields, previous, hasImage) {
   };
 }
 
+export function parseOrder(value) {
+  const order = Number(value);
+  if (!value.trim() || !Number.isInteger(order) || order < 0 || order > 2147483647) {
+    throw new Error('El orden debe ser un número entero entre 0 y 2147483647.');
+  }
+  return order;
+}
+
 const columns = 'id,title,description,status,is_active,starts_at,ends_at,sort_order,image_path,image_alt,updated_at';
-const withTimeout = (query) => query.abortSignal(AbortSignal.timeout(12000));
+export const withTimeout = (query) => query.abortSignal(AbortSignal.timeout(12000));
 
 export function promotionRepository(client) {
-  const table = () => client.from('landing_promotions');
+  return imageEntryRepository(client, 'landing_promotions', columns, 'promotions', 'la promoción');
+}
+
+export function imageEntryRepository(client, tableName, columns, directory, entryName) {
+  const table = () => client.from(tableName);
   const images = client.storage.from('landing-images');
 
   async function removeUnused(path) {
     if (!path) return false;
+    // Los productos antiguos pueden referenciar imágenes ajenas a este flujo.
+    if (directory === 'products' && !/^products\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(jpg|png|webp)$/.test(path)) return false;
     try {
       const references = await Promise.all([
-        withTimeout(table().select('id').eq('image_path', path).limit(1)),
+        withTimeout(client.from('landing_promotions').select('id').eq('image_path', path).limit(1)),
         withTimeout(client.from('landing_featured_products').select('id').eq('image_path', path).limit(1)),
       ]);
       if (references.some(({ error, data }) => error || !data)) return true;
@@ -135,12 +146,12 @@ export function promotionRepository(client) {
       if (file) {
         const extension = await validateImage(file);
         if (!isCurrent()) return {};
-        const path = `promotions/${crypto.randomUUID()}.${extension}`;
+        const path = `${directory}/${crypto.randomUUID()}.${extension}`;
         try {
           const { error } = await images.upload(path, file, { contentType: file.type, upsert: false });
           if (error) throw error;
         } catch {
-          throw new Error('No pudimos confirmar la carga de la imagen. La promoción sigue igual.');
+          throw new Error('No pudimos confirmar la carga de la imagen. No se guardaron los cambios.');
         }
         uploadedPath = path;
         payload = { ...payload, image_path: path };
@@ -173,8 +184,8 @@ export function promotionRepository(client) {
           refresh: noMatch,
           cleanupFailed,
           error: noMatch
-            ? 'La promoción cambió o ya no está disponible. Volvé a abrirla para editar.'
-            : 'No pudimos guardar la promoción. Revisá los datos y tus permisos.',
+            ? 'El registro cambió o ya no está disponible. Volvé a abrirlo para editar.'
+            : `No pudimos guardar ${entryName}. Revisá los datos y tus permisos.`,
         };
       }
 

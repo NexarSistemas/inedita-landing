@@ -2,9 +2,22 @@ import {
   dateInputValue, formatDate, promotionPayload, promotionRepository, promotionStatus, validateImage,
 } from './promotion-data.js';
 
+import { productPayload, productRepository, productStatuses } from './product-data.js';
+
 export function mountPromotions(client, showNotice) {
-  const root = document.querySelector('#promotions');
-  const find = (selector) => root.querySelector(selector);
+  return mountEntries(client, showNotice, false);
+}
+
+export function mountProducts(client, showNotice) {
+  return mountEntries(client, showNotice, true);
+}
+
+function mountEntries(client, showNotice, products) {
+  const section = products ? 'products' : 'promotions';
+  const noun = products ? 'producto' : 'promoción';
+  const selector = (value) => products ? value.replace('promotion', 'product') : value;
+  const root = document.querySelector('#' + section);
+  const find = (value) => root.querySelector(selector(value));
   const form = find('#promotion-form');
   const fields = form.elements;
   const fieldset = find('#promotion-fields');
@@ -20,7 +33,7 @@ export function mountPromotions(client, showNotice) {
   const warning = find('#promotions-warning');
   const imageError = find('#promotion-image-error');
   const preview = find('#promotion-preview');
-  const repository = promotionRepository(client);
+  const repository = products ? productRepository(client) : promotionRepository(client);
 
   let previous = null;
   let file = null;
@@ -53,8 +66,12 @@ export function mountPromotions(client, showNotice) {
     if (url) preview.src = url;
     else preview.removeAttribute('src');
     removeImageButton.hidden = !url && !fields.image.value;
-    fields.image_alt.disabled = !url;
-    preview.alt = fields.image_alt.value;
+    if (products) {
+      preview.alt = fields.title.value.trim() || 'Vista previa del producto';
+    } else {
+      fields.image_alt.disabled = !url;
+      preview.alt = fields.image_alt.value;
+    }
   }
 
   function closeEditor(restoreFocus = false) {
@@ -78,13 +95,19 @@ export function mountPromotions(client, showNotice) {
     editorOpener = opener;
     previous = promotion;
     fields.title.value = promotion?.title ?? '';
-    fields.description.value = promotion?.description ?? '';
-    fields.status.value = promotion?.status === 'published' && !promotion.is_active ? 'paused' : (promotion?.status ?? 'draft');
     fields.sort_order.value = promotion?.sort_order ?? 0;
-    fields.starts_at.value = dateInputValue(promotion?.starts_at);
-    fields.ends_at.value = dateInputValue(promotion?.ends_at);
-    fields.image_alt.value = promotion?.image_alt ?? '';
-    title.textContent = promotion ? 'Editar promoción' : 'Nueva promoción';
+    if (products) {
+      fields.tiendanube_url.value = promotion?.tiendanube_url ?? '';
+      fields.status.value = promotion?.status ?? 'draft';
+      fields.is_active.checked = promotion?.is_active ?? true;
+    } else {
+      fields.description.value = promotion?.description ?? '';
+      fields.status.value = promotion?.status === 'published' && !promotion.is_active ? 'paused' : (promotion?.status ?? 'draft');
+      fields.starts_at.value = dateInputValue(promotion?.starts_at);
+      fields.ends_at.value = dateInputValue(promotion?.ends_at);
+      fields.image_alt.value = promotion?.image_alt ?? '';
+    }
+    title.textContent = promotion ? 'Editar ' + noun : (products ? 'Nuevo producto' : 'Nueva promoción');
     showNotice(error);
     showNotice(warning);
     showNotice(status);
@@ -106,13 +129,20 @@ export function mountPromotions(client, showNotice) {
       heading.textContent = promotion.title;
       const badge = document.createElement('span');
       badge.className = 'promotion-badge';
-      badges.push({ badge, promotion });
       const description = document.createElement('p');
       description.className = 'promotion-description';
-      description.textContent = promotion.description;
       const schedule = document.createElement('p');
       schedule.className = 'promotion-schedule';
-      schedule.textContent = `Inicio: ${formatDate(promotion.starts_at)} · Vencimiento: ${formatDate(promotion.ends_at)} · Orden: ${promotion.sort_order}`;
+      if (products) {
+        badge.textContent = productStatuses.get(promotion.status);
+        description.textContent = promotion.tiendanube_url;
+        const visibility = promotion.is_active ? 'habilitada' : 'deshabilitada';
+        schedule.textContent = 'Visibilidad: ' + visibility + ' · Orden: ' + promotion.sort_order;
+      } else {
+        badges.push({ badge, promotion });
+        description.textContent = promotion.description;
+        schedule.textContent = `Inicio: ${formatDate(promotion.starts_at)} · Vencimiento: ${formatDate(promotion.ends_at)} · Orden: ${promotion.sort_order}`;
+      }
 
       const controls = document.createElement('div');
       controls.className = 'promotion-actions';
@@ -148,13 +178,13 @@ export function mountPromotions(client, showNotice) {
     reloadButton.disabled = true;
     createButton.disabled = true;
     renderList([]);
-    showNotice(status, message || 'Cargando promociones…');
+    showNotice(status, message || (products ? 'Cargando productos…' : 'Cargando promociones…'));
     try {
       const rows = await repository.list();
       if (current !== revision) return;
       loaded = true;
       renderList(rows);
-      showNotice(status, [message, rows.length ? '' : 'Todavía no hay promociones.'].filter(Boolean).join(' '));
+      showNotice(status, [message, rows.length ? '' : (products ? 'Todavía no hay productos destacados.' : 'Todavía no hay promociones.')].filter(Boolean).join(' '));
     } catch {
       if (current !== revision) return;
       loaded = false;
@@ -181,14 +211,14 @@ export function mountPromotions(client, showNotice) {
     if (busy || !window.confirm(`¿Eliminar “${promotion.title}”? Esta acción es definitiva.`)) return;
     const current = revision;
     setBusy(true);
-    showNotice(status, 'Eliminando promoción…');
+    showNotice(status, 'Eliminando ' + noun + '…');
     showNotice(error);
     showNotice(warning);
     const result = await repository.remove(promotion, () => current === revision);
     if (current !== revision) return;
     setBusy(false);
     reportResult(result);
-    await loadList(result.error ? '' : 'Promoción eliminada.');
+    await loadList(result.error ? '' : (products ? 'Producto eliminado.' : 'Promoción eliminada.'));
     if (current === revision && !root.hidden) createButton.focus();
   }
 
@@ -227,14 +257,16 @@ export function mountPromotions(client, showNotice) {
     file = null;
     removeImage = Boolean(previous?.image_path);
     fields.image.value = '';
-    fields.image_alt.value = '';
+    if (!products) fields.image_alt.value = '';
     fields.image.setCustomValidity('');
     showNotice(imageError);
     updatePreview();
     fields.image.focus();
   });
 
-  fields.image_alt.addEventListener('input', () => { preview.alt = fields.image_alt.value; });
+  if (!products) {
+    fields.image_alt.addEventListener('input', () => { preview.alt = fields.image_alt.value; });
+  }
   preview.addEventListener('error', () => {
     if (!preview.hidden) showNotice(imageError, 'No pudimos mostrar la vista previa de la imagen.');
   });
@@ -253,7 +285,7 @@ export function mountPromotions(client, showNotice) {
     const input = Object.fromEntries(new FormData(form));
     let payload;
     try {
-      payload = promotionPayload(input, previous, Boolean(file || (!removeImage && previous?.image_path)));
+      payload = products ? productPayload(input) : promotionPayload(input, previous, Boolean(file || (!removeImage && previous?.image_path)));
     } catch (failure) {
       showNotice(error, failure.message);
       error.scrollIntoView({ block: 'nearest' });
@@ -263,7 +295,7 @@ export function mountPromotions(client, showNotice) {
     setBusy(true);
     showNotice(error);
     showNotice(warning);
-    showNotice(status, 'Guardando promoción…');
+    showNotice(status, 'Guardando ' + noun + '…');
     let result;
     try {
       result = await repository.save(previous, payload, file, removeImage, () => current === revision);
@@ -275,7 +307,7 @@ export function mountPromotions(client, showNotice) {
     reportResult(result);
     if (!result.error || result.refresh) {
       closeEditor();
-      await loadList(result.error ? '' : 'Promoción guardada.');
+      await loadList(result.error ? '' : (products ? 'Producto guardado.' : 'Promoción guardada.'));
       if (current === revision && !root.hidden) createButton.focus();
     } else {
       showNotice(status);

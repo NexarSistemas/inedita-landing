@@ -10,12 +10,13 @@
   const sections = new Map([
     ['inicio', ['Inicio', 'Elegí una sección para abrir su espacio de administración.']],
     ['promociones', ['Promociones', 'Gestioná las publicaciones y su vigencia.']],
-    ['productos', ['Productos', 'La edición de productos destacados estará disponible en una próxima etapa.']],
-    ['contenido', ['Contenido', 'La edición del contenido de la landing estará disponible en una próxima etapa.']],
+    ['productos', ['Productos destacados', 'Gestioná los productos y sus enlaces a Tiendanube.']],
+    ['contenido', ['Contenido', 'Editá los textos de la portada, el local y los envíos.']],
   ]);
 
   let client;
-  let promotions;
+  const modules = new Map();
+  const resetModules = () => modules.forEach((module) => module.reset());
   let userId;
   let hasSession = false;
   let authAction = false;
@@ -29,7 +30,7 @@
 
   function showLogin(message = '') {
     panel.hidden = true;
-    promotions?.reset();
+    resetModules();
     retrySignout.textContent = 'Cerrar sesión';
     retrySignout.hidden = !hasSession;
     login.hidden = false;
@@ -43,7 +44,7 @@
     const section = sections.has(hash) ? hash : 'inicio';
     const [title, detail] = sections.get(section);
     heading.textContent = title;
-    promotions.setVisible(section === 'promociones');
+    modules.forEach((module, key) => module.setVisible(section === key));
     document.querySelector('#section-detail').textContent = detail;
     for (const link of panel.querySelectorAll('nav a')) {
       if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
@@ -88,7 +89,7 @@
     authAction = true;
     logoutPending = true;
     ++revision;
-    promotions.reset();
+    resetModules();
     panel.hidden = true;
     login.hidden = true;
     retrySignout.hidden = true;
@@ -166,12 +167,17 @@
           detectSessionInUrl: false,
         },
       });
-      const { mountPromotions } = await import('./admin-promotions.js');
-      promotions = mountPromotions(client, showNotice);
+      const [{ mountPromotions, mountProducts }, { mountContent }] = await Promise.all([
+        import('./admin-promotions.js'),
+        import('./admin-content.js'),
+      ]);
+      modules.set('promociones', mountPromotions(client, showNotice));
+      modules.set('productos', mountProducts(client, showNotice));
+      modules.set('contenido', mountContent(client, showNotice));
       client.auth.onAuthStateChange((event, session) => {
         if (authAction || logoutPending || !['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'TOKEN_REFRESHED', 'USER_UPDATED'].includes(event)) return;
         const change = ++revision;
-        if (session?.user.id !== userId) promotions.reset();
+        if (session?.user.id !== userId) resetModules();
         userId = session?.user.id;
         hasSession = Boolean(session);
         panel.hidden = true;
