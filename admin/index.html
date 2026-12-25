@@ -54,6 +54,7 @@
         <a href="#inicio">Inicio</a>
         <a href="#promociones">Promociones</a>
         <a href="#novedades">Novedades</a>
+        <a href="#instagram">Instagram</a>
         <a href="#productos">Productos</a>
         <a href="#portada">Portada</a>
         <a href="#contenido">Contenido</a>
@@ -189,6 +190,51 @@
             </fieldset>
           </form>
         </div>
+        <div id="instagram" hidden>
+          <p id="instagram-status" role="status"></p>
+          <p class="error" id="instagram-error" role="alert"></p>
+          <p class="error" id="instagram-warning" role="status"></p>
+          <div class="promotion-actions" id="instagram-actions">
+            <button class="button" id="new-instagram" type="button" disabled>Nueva publicación</button>
+            <button class="button secondary" id="reload-instagram" type="button">Actualizar listado</button>
+          </div>
+          <ul class="promotion-list" id="instagram-list" aria-label="Publicaciones de Instagram"></ul>
+
+          <form method="post" id="instagram-form" aria-labelledby="instagram-form-title" hidden>
+            <h2 id="instagram-form-title" tabindex="-1"></h2>
+            <fieldset id="instagram-fields">
+              <label for="instagram-title">Descripción breve de la foto</label>
+              <input id="instagram-title" name="title" required maxlength="160">
+              <div class="promotion-grid">
+                <div>
+                  <label for="instagram-state">Estado</label>
+                  <select id="instagram-state" name="status">
+                    <option value="draft">Borrador</option>
+                    <option value="published">Publicada</option>
+                    <option value="paused">Pausada</option>
+                  </select>
+                </div>
+                <label>Orden
+                  <input name="sort_order" type="number" required min="0" max="2147483647" step="1" aria-describedby="instagram-order-help">
+                </label>
+              </div>
+              <small id="instagram-order-help">Los números más bajos aparecen primero.</small>
+
+              <label for="instagram-post-url">Enlace a la publicación</label>
+              <input id="instagram-post-url" name="post_url" type="url" required maxlength="2048" aria-describedby="instagram-url-help">
+              <small id="instagram-url-help">Pegá el enlace directo de Instagram a una publicación o reel propio.</small>
+              <label for="instagram-image">Imagen</label>
+              <small id="instagram-image-help">JPG, PNG o WebP, hasta 5 MiB. Al guardar, la imagen se vuelve pública desde su carga, incluso si la publicación queda en borrador. La foto se recorta en formato cuadrado en la galería.</small>
+              <input id="instagram-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="instagram-image-help instagram-image-error">
+              <p class="error" id="instagram-image-error" role="alert"></p>
+              <img id="instagram-preview" class="promotion-preview" alt="">
+              <div class="promotion-actions">
+                <button class="button" type="submit">Guardar publicación</button>
+                <button class="button secondary" id="cancel-instagram" type="button">Cancelar</button>
+              </div>
+            </fieldset>
+          </form>
+        </div>
         <div id="products" hidden>
           <p id="products-status" role="status"></p>
           <p class="error" id="products-error" role="alert"></p>
@@ -291,3 +337,4 @@
   </main>
 </body>
 </html>
+

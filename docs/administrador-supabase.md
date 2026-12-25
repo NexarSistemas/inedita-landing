@@ -388,3 +388,23 @@ cargar en la landing, se omite. Si ninguna carga, se mantiene la foto original.
 Pruebas focalizadas con `node --test tests/*.test.mjs` y
 [`landing_carrusel_portada.sql`](../supabase/tests/landing_carrusel_portada.sql)
 sobre una base descartable.
+
+
+### Galería de Instagram
+
+La pestaña Instagram administra imágenes, descripciones accesibles, enlaces directos a
+publicaciones o reels propios, orden y estado. Las URL se normalizan a enlaces HTTPS
+de Instagram sin parámetros de seguimiento. No se consulta la API de Instagram ni se
+verifica la existencia o titularidad de la publicación: el administrador debe copiar
+el enlace original correspondiente a la foto.
+
+La migración incremental `20261225131440_landing_instagram.sql` agrega la tabla y
+las políticas, sin cambiar el bucket `landing-images`. Las imágenes se guardan bajo
+`instagram/`, con nombres únicos y sin sobrescritura. Como el bucket es público,
+una imagen cargada puede consultarse por su URL incluso en borrador o después de
+despublicar o eliminar la ficha. Los archivos anteriores se conservan por seguridad
+ante escrituras concurrentes; la limpieza es técnica y manual.
+
+La galería se oculta si no hay publicaciones válidas o si falla la consulta. Validar
+la migración y la exposición de la tabla en un entorno aislado antes de aplicarla y
+publicar el frontend, únicamente con autorización.

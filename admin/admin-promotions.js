@@ -2,6 +2,7 @@ import {
   dateInputValue, formatDate, promotionPayload, promotionRepository, promotionStatus, validateImageFile,
 } from './promotion-data.js';
 
+import { instagramPayload, instagramRepository } from './instagram-data.js';
 import { newsPayload, newsRepository } from './news-data.js';
 import { originalProductImage } from '../src/original-products.js';
 import { serverClock } from '../src/server-clock.js';
@@ -19,11 +20,17 @@ export function mountNews(client, showNotice) {
   return mountEntries(client, showNotice, 'news');
 }
 
+export function mountInstagram(client, showNotice) {
+  return mountEntries(client, showNotice, 'instagram');
+}
+
 function mountEntries(client, showNotice, section) {
   const products = section === 'products';
   const news = section === 'news';
-  const noun = products ? 'producto' : news ? 'novedad' : 'promoción';
-  const selector = (value) => news ? value.replace(/promotions?/, 'news')
+  const instagram = section === 'instagram';
+  const simple = products || instagram;
+  const noun = products ? 'producto' : news ? 'novedad' : instagram ? 'publicación' : 'promoción';
+  const selector = (value) => (news || instagram) ? value.replace(/promotions?/, section)
     : products ? value.replace('promotion', 'product') : value;
   const root = document.querySelector('#' + section);
   const find = (value) => root.querySelector(selector(value));
@@ -43,7 +50,7 @@ function mountEntries(client, showNotice, section) {
   const warning = find('#promotions-warning');
   const imageError = find('#promotion-image-error');
   const preview = find('#promotion-preview');
-  const repository = products ? productRepository(client) : news ? newsRepository(client) : promotionRepository(client);
+  const repository = products ? productRepository(client) : news ? newsRepository(client) : instagram ? instagramRepository(client) : promotionRepository(client);
 
   let previous = null;
   let operation;
@@ -72,7 +79,7 @@ function mountEntries(client, showNotice, section) {
 
   function lockPendingInputs() {
     for (const input of inputs) input.disabled = Boolean(operation?.uncertain);
-    removeImageButton.disabled = Boolean(operation?.uncertain);
+    if (removeImageButton) removeImageButton.disabled = Boolean(operation?.uncertain);
     updatePreview();
   }
 
@@ -89,9 +96,9 @@ function mountEntries(client, showNotice, section) {
     preview.hidden = !url;
     if (url) preview.src = url;
     else preview.removeAttribute('src');
-    removeImageButton.hidden = !path && !url && !fields.image.value;
-    if (products) {
-      preview.alt = fields.title.value.trim() || 'Vista previa del producto';
+    if (removeImageButton) removeImageButton.hidden = !path && !url && !fields.image.value;
+    if (simple) {
+      preview.alt = fields.title.value.trim() || 'Vista previa de la imagen';
     } else {
       fields.image_alt.disabled = !url || Boolean(operation?.uncertain);
       preview.alt = fields.image_alt.value;
@@ -122,10 +129,12 @@ function mountEntries(client, showNotice, section) {
     fields.title.value = promotion?.title ?? '';
     fields.sort_order.value = promotion?.sort_order ?? 0;
     fields.status.value = promotion?.status ?? 'draft';
-    if (!news) fields.is_active.checked = promotion?.is_active ?? true;
+    if (!news && !instagram) fields.is_active.checked = promotion?.is_active ?? true;
     if (products) {
       fields.tiendanube_url.value = promotion?.tiendanube_url ?? '';
       fields.category.value = promotion?.category ?? '';
+    } else if (instagram) {
+      fields.post_url.value = promotion?.post_url ?? '';
     } else {
       fields.description.value = promotion?.description ?? '';
       fields.starts_at.value = dateInputValue(promotion?.starts_at);
@@ -207,7 +216,11 @@ function mountEntries(client, showNotice, section) {
       description.className = 'promotion-description';
       const schedule = document.createElement('p');
       schedule.className = 'promotion-schedule';
-      if (products) {
+      if (instagram) {
+        badge.textContent = productStatuses.get(promotion.status);
+        description.textContent = promotion.post_url;
+        schedule.textContent = 'Orden: ' + promotion.sort_order;
+      } else if (products) {
         badge.textContent = productStatuses.get(promotion.status);
         description.textContent = [promotion.category, promotion.tiendanube_url].filter(Boolean).join(' · ');
         const visibility = promotion.is_active ? 'habilitada' : 'deshabilitada';
@@ -255,7 +268,7 @@ function mountEntries(client, showNotice, section) {
       remove.addEventListener('click', () => void deletePromotion(promotion));
       controls.append(edit, publish, remove);
       item.append(heading, badge);
-      if (!news && !products && promotion.status === 'draft' && !promotion.is_active) {
+      if (!news && !simple && promotion.status === 'draft' && !promotion.is_active) {
         const visibility = document.createElement('span');
         visibility.className = 'promotion-badge';
         visibility.textContent = 'Deshabilitada';
@@ -277,13 +290,13 @@ function mountEntries(client, showNotice, section) {
     reloadButton.disabled = true;
     createButton.disabled = true;
     renderList([]);
-    showNotice(status, message || (products ? 'Cargando productos…' : news ? 'Cargando novedades…' : 'Cargando promociones…'));
+    showNotice(status, message || (products ? 'Cargando productos…' : news ? 'Cargando novedades…' : instagram ? 'Cargando publicaciones…' : 'Cargando promociones…'));
     try {
       const rows = await repository.list();
       if (current !== revision) return;
       loaded = true;
       renderList(rows);
-      showNotice(status, [message, rows.length ? '' : (products ? 'Todavía no hay productos destacados.' : news ? 'Todavía no hay novedades.' : 'Todavía no hay promociones.')].filter(Boolean).join(' '));
+      showNotice(status, [message, rows.length ? '' : (products ? 'Todavía no hay productos destacados.' : news ? 'Todavía no hay novedades.' : instagram ? 'Todavía no hay publicaciones.' : 'Todavía no hay promociones.')].filter(Boolean).join(' '));
     } catch {
       if (current !== revision) return;
       loaded = false;
@@ -349,7 +362,7 @@ function mountEntries(client, showNotice, section) {
     if (current !== revision) return;
     setBusy(false);
     reportResult(result);
-    await loadList(result.error ? '' : (products ? 'Producto eliminado.' : news ? 'Novedad eliminada.' : 'Promoción eliminada.'));
+    await loadList(result.error ? '' : (products ? 'Producto eliminado.' : news ? 'Novedad eliminada.' : instagram ? 'Publicación eliminada.' : 'Promoción eliminada.'));
     if (current === revision && !root.hidden) createButton.focus();
   }
 
@@ -380,20 +393,20 @@ function mountEntries(client, showNotice, section) {
     }
   });
 
-  removeImageButton.addEventListener('click', () => {
+  removeImageButton?.addEventListener('click', () => {
     imageRevision++;
     validatingImage = false;
     file = null;
     removeImage = Boolean(previous?.image_path);
     fields.image.value = '';
-    if (!products) fields.image_alt.value = '';
+    if (!simple) fields.image_alt.value = '';
     fields.image.setCustomValidity('');
     showNotice(imageError);
     updatePreview();
     fields.image.focus();
   });
 
-  if (!products) {
+  if (!simple) {
     fields.image_alt.addEventListener('input', () => { preview.alt = fields.image_alt.value; });
   }
   preview.addEventListener('error', () => {
@@ -420,7 +433,7 @@ function mountEntries(client, showNotice, section) {
       const input = Object.fromEntries(new FormData(form));
       try {
         const hasImage = Boolean(file || (!removeImage && previous?.image_path));
-        const validate = news ? newsPayload : promotionPayload;
+        const validate = news ? newsPayload : instagram ? instagramPayload : promotionPayload;
         const payload = products ? productPayload(input) : validate(input, previous, hasImage);
         operation ??= { id: previous?.id ?? crypto.randomUUID(), previous };
         if (operation.file !== file) {
@@ -450,7 +463,7 @@ function mountEntries(client, showNotice, section) {
     reportResult(result);
     if (!result.error || result.refresh) {
       closeEditor();
-      await loadList(result.error ? '' : (products ? 'Producto guardado.' : news ? 'Novedad guardada.' : 'Promoción guardada.'));
+      await loadList(result.error ? '' : (products ? 'Producto guardado.' : news ? 'Novedad guardada.' : instagram ? 'Publicación guardada.' : 'Promoción guardada.'));
       if (current === revision && !root.hidden) createButton.focus();
     } else {
       if (operation.uncertain) lockPendingInputs();
@@ -464,7 +477,7 @@ function mountEntries(client, showNotice, section) {
   showNotice(error);
   showNotice(warning);
 
-  if (!products) {
+  if (!simple) {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) clearClock();
     });
@@ -476,7 +489,7 @@ function mountEntries(client, showNotice, section) {
       root.hidden = !visible;
       if (visible && !loaded && !loading && form.hidden) void loadList();
       else if (visible) void syncClock();
-      else if (!products) clearClock();
+      else if (!simple) clearClock();
     },
     reset() {
       revision++;
@@ -495,3 +508,4 @@ function mountEntries(client, showNotice, section) {
     },
   };
 }
+

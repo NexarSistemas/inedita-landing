@@ -4,6 +4,7 @@ import { isLandingImagePath } from './image-path.js';
 import { originalProduct, originalProductImage } from './original-products.js';
 import { heroContentKey, readHeroConfig } from './hero-config.js';
 import { initHeroCarousel } from './hero-carousel.js';
+import { renderInstagramGallery } from './instagram-gallery.js';
 import { isNewsLink } from './news-link.js';
 import { watchPromotions, watchPublicEntries } from './public-promotions.js';
 
@@ -27,18 +28,19 @@ function loadSdk(signal) {
   });
 }
 
-async function publicRows(client, table, columns, signal, ordered = false) {
+async function publicRows(client, table, columns, signal, ordered = false, activeOnly = true) {
   const rows = [];
   const pageSize = 100;
 
   for (let offset = 0; ; offset += pageSize) {
     signal.throwIfAborted();
-    let query = client.from(table).select(columns).eq('status', 'published').eq('is_active', true);
+    let query = client.from(table).select(columns).eq('status', 'published');
+    if (activeOnly) query = query.eq('is_active', true);
     if (ordered) query = query.order('sort_order').order('id').range(offset, offset + pageSize - 1);
     const { data, error } = await query.abortSignal(signal);
     signal.throwIfAborted();
     if (error || !Array.isArray(data)) throw new Error('Respuesta pública inválida.');
-    rows.push(...data.filter((row) => row?.status === 'published' && row.is_active === true));
+    rows.push(...data.filter((row) => row?.status === 'published' && (!activeOnly || row.is_active === true)));
     if (!ordered || data.length < pageSize) return rows;
   }
 }
@@ -206,6 +208,8 @@ export async function loadLandingContent() {
         }),
       watchPromotions(client, (rows) => renderPromotions(rows, images), signal),
       watchPublicEntries(client, (rows) => renderNews(rows, images), signal, 'landing_public_news', 'news'),
+      publicRows(client, 'landing_instagram_posts', 'id,title,post_url,image_path,status', signal, true, false)
+        .then((rows) => renderInstagramGallery(rows, images)),
       publicRows(client, 'landing_featured_products',
         'id,title,category,tiendanube_url,image_path,status,is_active', signal, true)
         .then((rows) => renderProducts(rows, images)),
@@ -214,3 +218,4 @@ export async function loadLandingContent() {
     clearTimeout(timer);
   }
 }
+

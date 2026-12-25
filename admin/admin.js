@@ -10,6 +10,7 @@
   const sections = new Map([
     ['inicio', ['Inicio', 'Elegí una sección para abrir su espacio de administración.']],
     ['promociones', ['Promociones', 'Gestioná las publicaciones y su vigencia.']],
+    ['instagram', ['Instagram', 'Gestioná las fotos y enlaces a publicaciones de Instagram.']],
     ['novedades', ['Novedades', 'Gestioná las novedades y su vigencia.']],
     ['productos', ['Productos destacados', 'Gestioná los productos que aparecen en la landing.']],
     ['portada', ['Portada', 'Gestioná las imágenes del carrusel.']],
@@ -169,12 +170,13 @@
           detectSessionInUrl: false,
         },
       });
-      const [{ mountPromotions, mountProducts, mountNews }, { mountContent }, { mountHero }] = await Promise.all([
+      const [{ mountPromotions, mountProducts, mountNews, mountInstagram }, { mountContent }, { mountHero }] = await Promise.all([
         import('./admin-promotions.js'),
         import('./admin-content.js'),
         import('./admin-hero.js'),
       ]);
       modules.set('promociones', mountPromotions(client, showNotice));
+      modules.set('instagram', mountInstagram(client, showNotice));
       modules.set('novedades', mountNews(client, showNotice));
       modules.set('productos', mountProducts(client, showNotice));
       modules.set('portada', mountHero(client, showNotice));
@@ -202,3 +204,4 @@
 
   void start();
 })();
+
