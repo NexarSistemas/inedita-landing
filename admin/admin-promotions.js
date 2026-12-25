@@ -2,22 +2,29 @@ import {
   dateInputValue, formatDate, promotionPayload, promotionRepository, promotionStatus, validateImageFile,
 } from './promotion-data.js';
 
+import { newsPayload, newsRepository } from './news-data.js';
 import { originalProductImage } from '../src/original-products.js';
 import { serverClock } from '../src/server-clock.js';
 import { productPayload, productRepository, productStatuses } from './product-data.js';
 
 export function mountPromotions(client, showNotice) {
-  return mountEntries(client, showNotice, false);
+  return mountEntries(client, showNotice, 'promotions');
 }
 
 export function mountProducts(client, showNotice) {
-  return mountEntries(client, showNotice, true);
+  return mountEntries(client, showNotice, 'products');
 }
 
-function mountEntries(client, showNotice, products) {
-  const section = products ? 'products' : 'promotions';
-  const noun = products ? 'producto' : 'promoción';
-  const selector = (value) => products ? value.replace('promotion', 'product') : value;
+export function mountNews(client, showNotice) {
+  return mountEntries(client, showNotice, 'news');
+}
+
+function mountEntries(client, showNotice, section) {
+  const products = section === 'products';
+  const news = section === 'news';
+  const noun = products ? 'producto' : news ? 'novedad' : 'promoción';
+  const selector = (value) => news ? value.replace(/promotions?/, 'news')
+    : products ? value.replace('promotion', 'product') : value;
   const root = document.querySelector('#' + section);
   const find = (value) => root.querySelector(selector(value));
   const form = find('#promotion-form');
@@ -36,7 +43,7 @@ function mountEntries(client, showNotice, products) {
   const warning = find('#promotions-warning');
   const imageError = find('#promotion-image-error');
   const preview = find('#promotion-preview');
-  const repository = products ? productRepository(client) : promotionRepository(client);
+  const repository = products ? productRepository(client) : news ? newsRepository(client) : promotionRepository(client);
 
   let previous = null;
   let operation;
@@ -115,7 +122,7 @@ function mountEntries(client, showNotice, products) {
     fields.title.value = promotion?.title ?? '';
     fields.sort_order.value = promotion?.sort_order ?? 0;
     fields.status.value = promotion?.status ?? 'draft';
-    fields.is_active.checked = promotion?.is_active ?? true;
+    if (!news) fields.is_active.checked = promotion?.is_active ?? true;
     if (products) {
       fields.tiendanube_url.value = promotion?.tiendanube_url ?? '';
       fields.category.value = promotion?.category ?? '';
@@ -125,7 +132,8 @@ function mountEntries(client, showNotice, products) {
       fields.ends_at.value = dateInputValue(promotion?.ends_at);
       fields.image_alt.value = promotion?.image_alt ?? '';
     }
-    title.textContent = promotion ? 'Editar ' + noun : (products ? 'Nuevo producto' : 'Nueva promoción');
+    if (news) fields.external_url.value = promotion?.external_url ?? '';
+    title.textContent = promotion ? 'Editar ' + noun : (products ? 'Nuevo producto' : 'Nueva ' + noun);
     showNotice(error);
     showNotice(warning);
     showNotice(status);
@@ -141,9 +149,9 @@ function mountEntries(client, showNotice, products) {
     const now = clock?.earliest() ?? NaN;
     let next = Infinity;
     for (const { badge, promotion } of badges) {
-      const hasWindow = promotion.status === 'published' && promotion.is_active &&
+      const hasWindow = promotion.status === 'published' && (news || promotion.is_active) &&
         (promotion.starts_at || promotion.ends_at);
-      badge.textContent = hasWindow && !clock ? 'Vigencia sin confirmar' : promotionStatus(promotion, now);
+      badge.textContent = hasWindow && !clock ? 'Vigencia sin confirmar' : promotionStatus(news ? { ...promotion, is_active: true } : promotion, now);
       if (hasWindow) {
         for (const bound of [promotion.starts_at, promotion.ends_at]) {
           const date = Date.parse(bound);
@@ -158,7 +166,7 @@ function mountEntries(client, showNotice, products) {
 
   async function syncClock() {
     if (root.hidden || document.hidden || timeRequest ||
-        !badges.some(({ promotion }) => promotion.status === 'published' && promotion.is_active &&
+        !badges.some(({ promotion }) => promotion.status === 'published' && (news || promotion.is_active) &&
           (promotion.starts_at || promotion.ends_at))) return;
     const request = new AbortController();
     timeRequest = request;
@@ -247,7 +255,7 @@ function mountEntries(client, showNotice, products) {
       remove.addEventListener('click', () => void deletePromotion(promotion));
       controls.append(edit, publish, remove);
       item.append(heading, badge);
-      if (!products && promotion.status === 'draft' && !promotion.is_active) {
+      if (!news && !products && promotion.status === 'draft' && !promotion.is_active) {
         const visibility = document.createElement('span');
         visibility.className = 'promotion-badge';
         visibility.textContent = 'Deshabilitada';
@@ -269,13 +277,13 @@ function mountEntries(client, showNotice, products) {
     reloadButton.disabled = true;
     createButton.disabled = true;
     renderList([]);
-    showNotice(status, message || (products ? 'Cargando productos…' : 'Cargando promociones…'));
+    showNotice(status, message || (products ? 'Cargando productos…' : news ? 'Cargando novedades…' : 'Cargando promociones…'));
     try {
       const rows = await repository.list();
       if (current !== revision) return;
       loaded = true;
       renderList(rows);
-      showNotice(status, [message, rows.length ? '' : (products ? 'Todavía no hay productos destacados.' : 'Todavía no hay promociones.')].filter(Boolean).join(' '));
+      showNotice(status, [message, rows.length ? '' : (products ? 'Todavía no hay productos destacados.' : news ? 'Todavía no hay novedades.' : 'Todavía no hay promociones.')].filter(Boolean).join(' '));
     } catch {
       if (current !== revision) return;
       loaded = false;
@@ -341,7 +349,7 @@ function mountEntries(client, showNotice, products) {
     if (current !== revision) return;
     setBusy(false);
     reportResult(result);
-    await loadList(result.error ? '' : (products ? 'Producto eliminado.' : 'Promoción eliminada.'));
+    await loadList(result.error ? '' : (products ? 'Producto eliminado.' : news ? 'Novedad eliminada.' : 'Promoción eliminada.'));
     if (current === revision && !root.hidden) createButton.focus();
   }
 
@@ -411,8 +419,9 @@ function mountEntries(client, showNotice, products) {
     if (!operation?.uncertain) {
       const input = Object.fromEntries(new FormData(form));
       try {
-        const payload = products ? productPayload(input)
-          : promotionPayload(input, previous, Boolean(file || (!removeImage && previous?.image_path)));
+        const hasImage = Boolean(file || (!removeImage && previous?.image_path));
+        const validate = news ? newsPayload : promotionPayload;
+        const payload = products ? productPayload(input) : validate(input, previous, hasImage);
         operation ??= { id: previous?.id ?? crypto.randomUUID(), previous };
         if (operation.file !== file) {
           operation.imagePath = undefined;
@@ -441,7 +450,7 @@ function mountEntries(client, showNotice, products) {
     reportResult(result);
     if (!result.error || result.refresh) {
       closeEditor();
-      await loadList(result.error ? '' : (products ? 'Producto guardado.' : 'Promoción guardada.'));
+      await loadList(result.error ? '' : (products ? 'Producto guardado.' : news ? 'Novedad guardada.' : 'Promoción guardada.'));
       if (current === revision && !root.hidden) createButton.focus();
     } else {
       if (operation.uncertain) lockPendingInputs();

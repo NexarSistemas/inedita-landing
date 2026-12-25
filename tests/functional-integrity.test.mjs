@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { promotionRepository } from '../admin/promotion-data.js';
+import { newsRepository } from '../admin/news-data.js';
 import { productRepository } from '../admin/product-data.js';
 import { isLandingImagePath } from '../src/image-path.js';
 
@@ -90,7 +91,9 @@ test('valida rutas de promociones y productos y conserva rutas antiguas seguras'
   ]) assert.equal(isLandingImagePath(path, 'products'), false, path);
 });
 
-for (const [directory, repository] of [['promotions', promotionRepository], ['products', productRepository]]) {
+for (const [directory, repository] of [
+  ['promotions', promotionRepository], ['products', productRepository], ['news', newsRepository],
+]) {
   test(`${directory} reconcilia carga e inserción confirmadas con respuestas perdidas`, async () => {
     const { api, files, rows, uploads, inserts, failures } = fixture(repository);
     Object.assign(failures, { upload: true, download: true, insert: true, read: true });
