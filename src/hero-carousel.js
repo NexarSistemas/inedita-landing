@@ -28,8 +28,6 @@ export async function initHeroCarousel(config, imageUrl) {
   const fallback = document.querySelector('.hero-photo');
   const controls = root.querySelector('.hero-carousel-controls');
   const toggle = controls.querySelector('.hero-rotation');
-  const indicators = controls.querySelector('.hero-indicators');
-  const announcement = root.querySelector('.hero-announcement');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // Mantener la foto original visible hasta que haya un reemplazo decodificado.
@@ -58,20 +56,6 @@ export async function initHeroCarousel(config, imageUrl) {
   let paused = false;
   let hovering = false;
 
-  const buttons = slides.map((_, position) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.setAttribute('aria-label', 'Mostrar imagen ' + (position + 1) + ' de ' + slides.length);
-    button.addEventListener('click', () => {
-      paused = true;
-      show(position);
-      const positionLabel = 'Imagen ' + (position + 1) + ' de ' + slides.length;
-      announcement.textContent = [positionLabel, slides[position].alt].filter(Boolean).join('. ');
-    });
-    return button;
-  });
-  indicators.append(...buttons);
-
   function show(position) {
     if (position !== active) {
       previous?.classList.remove('is-previous');
@@ -83,10 +67,6 @@ export async function initHeroCarousel(config, imageUrl) {
       slides[active].classList.add('is-active', 'is-entering');
       slides[active].removeAttribute('aria-hidden');
     }
-    buttons.forEach((button, i) => {
-      if (i === active) button.setAttribute('aria-current', 'true');
-      else button.removeAttribute('aria-current');
-    });
     schedule();
   }
 
@@ -96,7 +76,7 @@ export async function initHeroCarousel(config, imageUrl) {
     toggle.textContent = paused ? '▶' : 'Ⅱ';
     toggle.setAttribute('aria-label', paused ? 'Reanudar rotación' : 'Pausar rotación');
     if (!paused && !hovering && !document.hidden && !motion.matches) {
-      timer = setTimeout(() => show((active + 1) % slides.length), config.interval * 1000);
+      timer = setTimeout(() => show((active + 1) % slides.length), 5000);
     }
   }
 
@@ -112,12 +92,6 @@ export async function initHeroCarousel(config, imageUrl) {
   root.addEventListener('pointerleave', () => {
     hovering = false;
     schedule();
-  });
-  controls.addEventListener('focusin', ({ target }) => {
-    if (target.matches(':focus-visible')) {
-      paused = true;
-      schedule();
-    }
   });
   motion.addEventListener('change', schedule);
   document.addEventListener('visibilitychange', schedule);

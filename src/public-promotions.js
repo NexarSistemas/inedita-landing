@@ -7,20 +7,20 @@ function dateBound(value, unbounded) {
   return typeof value === 'string' ? Date.parse(value) : NaN;
 }
 
-async function readSnapshot(client, signal) {
+async function readSnapshot(client, signal, rpc, key) {
   const sent = performance.now();
-  const { data, error } = await client.rpc('landing_public_promotions').abortSignal(signal);
+  const { data, error } = await client.rpc(rpc).abortSignal(signal);
   signal.throwIfAborted();
   const clock = serverClock(data?.server_now, sent);
   const sampled = Date.parse(data?.server_now);
   const scheduled = dateBound(data?.next_start_at, Infinity);
   const nextStart = scheduled >= sampled ? scheduled : Infinity;
-  if (error || !Array.isArray(data?.promotions)) {
-    throw new Error('Respuesta de promociones inválida.');
+  if (error || !Array.isArray(data?.[key])) {
+    throw new Error('Respuesta de publicaciones inválida.');
   }
 
   const rows = [];
-  for (const row of data.promotions) {
+  for (const row of data[key]) {
     const start = dateBound(row?.starts_at, -Infinity);
     const end = dateBound(row?.ends_at, Infinity);
     if (start <= sampled && sampled < end) rows.push({ row, end });
@@ -29,6 +29,10 @@ async function readSnapshot(client, signal) {
 }
 
 export function watchPromotions(client, render, initialSignal) {
+  return watchPublicEntries(client, render, initialSignal, 'landing_public_promotions', 'promotions');
+}
+
+export function watchPublicEntries(client, render, initialSignal, rpc, key) {
   let snapshot;
   let request;
   let timer;
@@ -84,7 +88,7 @@ export function watchPromotions(client, render, initialSignal) {
     request = controller;
     schedule();
     try {
-      const result = await readSnapshot(client, AbortSignal.any([controller.signal, deadline]));
+      const result = await readSnapshot(client, AbortSignal.any([controller.signal, deadline]), rpc, key);
       if (!controller.signal.aborted) snapshot = result;
     } catch {
       if (!controller.signal.aborted) snapshot = undefined;

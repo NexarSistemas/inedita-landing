@@ -6,7 +6,9 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#f8f5ef">
   <title>Administrador | INÉDITA San Juan</title>
-  <link rel="icon" href="../assets/img/logo.png" type="image/png">
+  <link rel="icon" href="../assets/identidad/favicon/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="../assets/identidad/favicon/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../assets/identidad/favicon/favicon-180.png" sizes="180x180">
   <link rel="stylesheet" href="./admin.css">
   <script defer crossorigin="anonymous"
     src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"
@@ -17,8 +19,11 @@
   <header class="header">
     <div class="shell header-inner">
       <a class="brand" href="../">
-        <img src="../assets/img/logo.png" width="48" height="48" alt="">
-        <span><strong>INÉDITA</strong><small>SAN JUAN</small></span>
+        <picture>
+          <source media="(max-width: 700px)" srcset="../assets/identidad/encabezados/movil/logotipo.png" width="280" height="107">
+          <source srcset="../assets/identidad/encabezados/escritorio/logotipo.png" width="400" height="153">
+          <img src="../assets/identidad/png/transparente/logotipo.png" alt="INÉDITA San Juan" width="800" height="800">
+        </picture>
       </a>
       <span class="header-label">Administración</span>
     </div>
@@ -48,6 +53,7 @@
       <nav class="card menu" aria-label="Secciones del administrador">
         <a href="#inicio">Inicio</a>
         <a href="#promociones">Promociones</a>
+        <a href="#novedades">Novedades</a>
         <a href="#productos">Productos</a>
         <a href="#portada">Portada</a>
         <a href="#contenido">Contenido</a>
@@ -120,6 +126,69 @@
             </fieldset>
           </form>
         </div>
+        <div id="news" hidden>
+          <p id="news-status" role="status"></p>
+          <p class="error" id="news-error" role="alert"></p>
+          <p class="error" id="news-warning" role="status"></p>
+          <div class="promotion-actions" id="news-actions">
+            <button class="button" id="new-news" type="button" disabled>Nueva novedad</button>
+            <button class="button secondary" id="reload-news" type="button">Actualizar listado</button>
+          </div>
+          <ul class="promotion-list" id="news-list" aria-label="Novedades"></ul>
+
+          <form method="post" id="news-form" aria-labelledby="news-form-title" hidden>
+            <h2 id="news-form-title" tabindex="-1"></h2>
+            <fieldset id="news-fields">
+              <label for="news-title">Título</label>
+              <input id="news-title" name="title" required maxlength="160">
+              <label for="news-description">Descripción</label>
+              <textarea id="news-description" name="description" required maxlength="2000" rows="4"></textarea>
+
+              <div class="promotion-grid">
+                <div>
+                  <label for="news-state">Estado</label>
+                  <select id="news-state" name="status">
+                    <option value="draft">Borrador</option>
+                    <option value="published">Publicada</option>
+                    <option value="paused">Pausada</option>
+                  </select>
+                </div>
+                <label>Orden
+                  <input name="sort_order" type="number" required min="0" max="2147483647" step="1" aria-describedby="news-order-help">
+                </label>
+              </div>
+              <small id="news-order-help">Los números más bajos aparecen primero.</small>
+
+              <div class="promotion-grid" aria-describedby="news-date-help">
+                <label>Inicio
+                  <input name="starts_at" type="datetime-local" aria-describedby="news-date-help">
+                </label>
+                <label>Vencimiento
+                  <input name="ends_at" type="datetime-local" aria-describedby="news-date-help">
+                </label>
+              </div>
+              <small id="news-date-help">Hora de San Juan, Argentina. Las fechas son opcionales.</small>
+
+              <label for="news-external-url">Enlace externo (opcional)</label>
+              <input id="news-external-url" name="external_url" type="url" maxlength="2048" aria-describedby="news-url-help">
+              <small id="news-url-help">Usá un enlace completo que empiece con https:// o http://.</small>
+              <label for="news-image">Imagen</label>
+              <small id="news-image-help">JPG, PNG o WebP, hasta 5 MiB. Al guardar, la imagen se vuelve pública desde su carga, incluso si la novedad queda en borrador.</small>
+              <input id="news-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="news-image-help news-image-error">
+              <p class="error" id="news-image-error" role="alert"></p>
+              <img id="news-preview" class="promotion-preview" alt="">
+              <div>
+                <button class="button secondary" id="remove-news-image" type="button">Quitar imagen</button>
+              </div>
+              <label for="news-image-alt">Texto alternativo (opcional)</label>
+              <input id="news-image-alt" name="image_alt" maxlength="250">
+              <div class="promotion-actions">
+                <button class="button" type="submit">Guardar novedad</button>
+                <button class="button secondary" id="cancel-news" type="button">Cancelar</button>
+              </div>
+            </fieldset>
+          </form>
+        </div>
         <div id="products" hidden>
           <p id="products-status" role="status"></p>
           <p class="error" id="products-error" role="alert"></p>
@@ -177,7 +246,7 @@
           </form>
         </div>
         <div id="hero-content" hidden>
-          <p>Elegí hasta tres imágenes. La portada usa la foto original cuando la lista publicada está vacía. Los archivos se vuelven públicos al cargarse, incluso en borrador.</p>
+          <p>Elegí hasta tres imágenes. El carrusel rota cada cinco segundos. La portada usa la foto original cuando la lista publicada está vacía. Los archivos se vuelven públicos al cargarse, incluso en borrador.</p>
           <p id="hero-content-status" role="status" hidden></p>
           <p class="error" id="hero-content-error" role="alert" hidden></p>
           <div class="promotion-actions">
@@ -186,11 +255,6 @@
           <div class="promotion-list" id="hero-content-list"></div>
           <template id="hero-editor">
             <div>
-              <label for="hero-interval">Intervalo</label>
-              <select id="hero-interval">
-                <option value="5">5 segundos</option>
-                <option value="10">10 segundos</option>
-              </select>
               <ol class="promotion-list hero-slides" aria-label="Orden de las imágenes"></ol>
               <div class="hero-add">
                 <label for="hero-add-image">Agregar imagen</label>

@@ -11,7 +11,6 @@ export function mountHero(client, showNotice) {
 function createHeroEditor(images, showNotice) {
   const element = document.querySelector('#hero-editor').content.firstElementChild.cloneNode(true);
   const rowTemplate = document.querySelector('#hero-slide-editor').content.firstElementChild;
-  const interval = element.querySelector('select');
   const list = element.querySelector('ol');
   const add = element.querySelector('#hero-add-image');
   const error = element.querySelector('.hero-upload-error');
@@ -98,7 +97,6 @@ function createHeroEditor(images, showNotice) {
     set(value) {
       slides.forEach(release);
       const config = readHeroConfig(value) ?? defaultHeroConfig;
-      interval.value = String(config.interval);
       slides = config.slides.map(({ path, alt }) => ({ imagePath: path, alt }));
       render();
     },
@@ -112,8 +110,8 @@ function createHeroEditor(images, showNotice) {
         if (!isCurrent()) return null;
         publishedSlides.push({ path: slide.imagePath, alt: slide.alt.trim() });
       }
-      const value = JSON.stringify({ interval: Number(interval.value), slides: publishedSlides });
-      if (!readHeroConfig(value)) throw new Error('Revisá el intervalo, las imágenes y sus textos alternativos.');
+      const value = JSON.stringify({ interval: defaultHeroConfig.interval, slides: publishedSlides });
+      if (!readHeroConfig(value)) throw new Error('Revisá las imágenes y sus textos alternativos.');
       return value;
     },
     dispose() {

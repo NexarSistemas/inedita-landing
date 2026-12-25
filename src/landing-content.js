@@ -4,7 +4,8 @@ import { isLandingImagePath } from './image-path.js';
 import { originalProduct, originalProductImage } from './original-products.js';
 import { heroContentKey, readHeroConfig } from './hero-config.js';
 import { initHeroCarousel } from './hero-carousel.js';
-import { watchPromotions } from './public-promotions.js';
+import { isNewsLink } from './news-link.js';
+import { watchPromotions, watchPublicEntries } from './public-promotions.js';
 
 const sdkUrl = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
 const sdkIntegrity = 'sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p';
@@ -97,6 +98,37 @@ function renderPromotions(rows, images) {
   document.querySelector('#promociones').hidden = articles.length === 0;
 }
 
+function renderNews(rows, images) {
+  const articles = [];
+  for (const row of rows) {
+    if (!isText(row.title, 160) || !isText(row.description, 2000)) continue;
+
+    const article = document.createElement('article');
+    article.className = 'news-item';
+    const heading = document.createElement('h3');
+    heading.textContent = row.title;
+    const description = document.createElement('p');
+    description.textContent = row.description;
+    article.append(heading, description);
+
+    const image = publicImage(images, 'news', row.image_path, isText(row.image_alt, 250) ? row.image_alt : '');
+    if (image) article.append(image);
+    if (isNewsLink(row.external_url)) {
+      const link = document.createElement('a');
+      link.className = 'text-link';
+      link.textContent = 'Más información';
+      link.setAttribute('aria-label', `Más información sobre ${row.title}`);
+      link.href = row.external_url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      article.append(link);
+    }
+    articles.push(article);
+  }
+  document.querySelector('#contenido-novedades').replaceChildren(...articles);
+  document.querySelector('#novedades-instagram').hidden = articles.length > 0;
+}
+
 function renderProducts(rows, images) {
   const cards = [];
   const anchors = new Map([...document.querySelectorAll('[data-product-anchor]')]
@@ -173,6 +205,7 @@ export async function loadLandingContent() {
           return initHeroCarousel(config, (path) => images.getPublicUrl(path).data.publicUrl);
         }),
       watchPromotions(client, (rows) => renderPromotions(rows, images), signal),
+      watchPublicEntries(client, (rows) => renderNews(rows, images), signal, 'landing_public_news', 'news'),
       publicRows(client, 'landing_featured_products',
         'id,title,category,tiendanube_url,image_path,status,is_active', signal, true)
         .then((rows) => renderProducts(rows, images)),
