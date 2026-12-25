@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { promotionRepository } from '../admin/promotion-data.js';
 import { newsRepository } from '../admin/news-data.js';
+import { instagramRepository } from '../admin/instagram-data.js';
 import { productRepository } from '../admin/product-data.js';
 import { isLandingImagePath } from '../src/image-path.js';
 
@@ -92,7 +93,7 @@ test('valida rutas de promociones y productos y conserva rutas antiguas seguras'
 });
 
 for (const [directory, repository] of [
-  ['promotions', promotionRepository], ['products', productRepository], ['news', newsRepository],
+  ['promotions', promotionRepository], ['products', productRepository], ['news', newsRepository], ['instagram', instagramRepository],
 ]) {
   test(`${directory} reconcilia carga e inserción confirmadas con respuestas perdidas`, async () => {
     const { api, files, rows, uploads, inserts, failures } = fixture(repository);
@@ -152,3 +153,4 @@ test('las ediciones respetan updated_at y las referencias concurrentes conservan
   assert.equal(rows.get(product.id).image_path, firstPath);
   assert.equal(files.get(firstPath), image);
 });
+

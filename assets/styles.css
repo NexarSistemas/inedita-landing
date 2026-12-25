@@ -498,3 +498,32 @@ dialog button {
 @media (prefers-reduced-motion: reduce) {
   .hero-slide.is-entering { animation: none; }
 }
+
+
+/* Galería independiente del carrusel de portada. */
+.instagram-gallery { padding-block: 32px 48px; }
+.instagram-gallery[hidden], .instagram-controls button[hidden] { display: none; }
+.instagram-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+.instagram-heading h2 { margin: 0; font-size: clamp(1.4rem, 2.5vw, 2rem); }
+.instagram-controls { display: flex; justify-content: flex-end; gap: 8px; margin-block: 8px; }
+.instagram-controls button {
+  border: 1px solid currentColor; background: transparent; color: inherit;
+  width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font: inherit;
+}
+.instagram-controls button:disabled { opacity: .35; cursor: default; }
+.instagram-track {
+  display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 36px) / 4);
+  gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+  padding-block: 4px 8px;
+}
+.instagram-card { display: block; aspect-ratio: 1; overflow: hidden; scroll-snap-align: start; }
+.instagram-card img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .25s ease; }
+.instagram-card:hover img { transform: scale(1.025); }
+.instagram-card:focus-visible { outline-offset: -3px; }
+@media (max-width: 700px) { .instagram-track { grid-auto-columns: calc((100% - 12px) / 2); } }
+@media (max-width: 400px) { .instagram-track { grid-auto-columns: 68%; } }
+@media (prefers-reduced-motion: reduce) {
+  .instagram-track { scroll-behavior: auto; }
+  .instagram-card img { transition: none; }
+  .instagram-card:hover img { transform: none; }
+}
