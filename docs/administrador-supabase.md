@@ -408,3 +408,7 @@ ante escrituras concurrentes; la limpieza es técnica y manual.
 La galería se oculta si no hay publicaciones válidas o si falla la consulta. Validar
 la migración y la exposición de la tabla en un entorno aislado antes de aplicarla y
 publicar el frontend, únicamente con autorización.
+
+## Clientas
+
+[Gestión de clientas, registro público y preparación de Resend](clientas-supabase.md).

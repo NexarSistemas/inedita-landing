@@ -527,3 +527,47 @@ dialog button {
   .instagram-card img { transition: none; }
   .instagram-card:hover img { transform: none; }
 }
+
+.customer-signup {
+  display: grid;
+  gap: 1rem;
+  padding-block: clamp(2rem, 5vw, 4rem);
+}
+
+.customer-signup h2 {
+  margin: 0 0 .5rem;
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+}
+
+.customer-signup p { margin: 0; }
+.customer-signup [role="alert"] { color: #a12632; }
+.customer-signup fieldset { border: 0; padding: 0; margin: 0; }
+.customer-signup form { max-width: 40rem; }
+.customer-signup form[hidden] { display: none; }
+
+.signup-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .9rem 1rem;
+}
+
+.signup-fields input {
+  display: block;
+  width: 100%;
+  margin-top: .3rem;
+  padding: .65rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.signup-consent { display: flex; gap: .65rem; align-items: baseline; margin-block: 1rem; }
+.customer-signup button { font: inherit; cursor: pointer; }
+.customer-signup button:disabled { opacity: .6; cursor: default; }
+
+@media (max-width: 560px) {
+  .customer-signup { padding-right: 3.5rem; }
+  .signup-fields { grid-template-columns: minmax(0, 1fr); }
+}
