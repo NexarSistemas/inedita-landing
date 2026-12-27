@@ -1,0 +1,4 @@
+project_id = "inedita-landing"
+
+[functions.landing-register-customer]
+verify_jwt = false
