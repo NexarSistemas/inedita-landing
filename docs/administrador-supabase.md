@@ -411,4 +411,4 @@ publicar el frontend, únicamente con autorización.
 
 ## Clientas
 
-[Gestión de clientas, registro público y preparación de Resend](clientas-supabase.md).
+[Gestión de clientas y registro público](clientas-supabase.md).

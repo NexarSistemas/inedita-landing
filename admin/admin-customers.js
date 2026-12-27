@@ -1,4 +1,4 @@
-import { customerContact } from '../supabase/functions/shared/customer-data.js';
+import { customerContact } from '../src/customer-data.js';
 import { customerCsv } from './customer-csv.js';
 
 const table = 'landing_customers';
@@ -30,7 +30,15 @@ export function mountCustomers(client, showNotice) {
   let query = '';
   let page = 0;
 
-  const results = (term) => client.rpc('landing_search_customers', { search_text: term }).select(columns);
+  function results(term) {
+    const request = client.from(table).select(columns);
+    if (!term) return request;
+    const literal = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const digits = /^\+?[0-9 ().-]+$/.test(term) ? term.replace(/\D/g, '') : '';
+    // La última línea de search_text contiene el teléfono sin formato.
+    const pattern = digits ? literal + '|\n[0-9]*' + digits + '[0-9]*$' : literal;
+    return request.filter('search_text', 'imatch', pattern);
+  }
 
   function closeEditor() {
     editing = undefined;

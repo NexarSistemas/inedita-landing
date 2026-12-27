@@ -14,6 +14,11 @@ create table public.landing_customers (
   consent_at timestamptz,
   consent_source text,
   consent_version text,
+  search_text text generated always as (
+    first_name || ' ' || last_name || E'\n' || last_name || ' ' || first_name || E'\n'
+      || email || E'\n' || coalesce(phone, '') || E'\n'
+      || regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g')
+  ) stored,
   constraint landing_customers_consent_evidence check (
     (consent_at is null and consent_source is null and consent_version is null and not subscribed)
     or (consent_at is not null and consent_source is not null and consent_source = 'landing'
@@ -22,7 +27,6 @@ create table public.landing_customers (
 );
 
 create index landing_customers_created_idx on public.landing_customers (created_at desc, id);
-create index landing_customers_subscribed_idx on public.landing_customers (id) where subscribed;
 
 alter table public.landing_customers enable row level security;
 revoke all on table public.landing_customers from public, anon, authenticated, service_role;
@@ -62,76 +66,25 @@ create trigger landing_customers_consent
 before update on public.landing_customers
 for each row execute function landing_private.guard_customer_consent();
 
-create function public.landing_search_customers(search_text text default '')
-returns setof public.landing_customers
-language sql stable security invoker
-set search_path = ''
-as $$
-  select customer.*
-  from public.landing_customers as customer
-  cross join lateral (
-    select lower(btrim(coalesce(search_text, ''))) as term,
-           regexp_replace(coalesce(search_text, ''), '[^0-9]', '', 'g') as digits
-  ) as search
-  where char_length(coalesce(search_text, '')) <= 254
-    and (strpos(lower(customer.first_name || ' ' || customer.last_name), search.term) > 0
-      or strpos(lower(customer.last_name || ' ' || customer.first_name), search.term) > 0
-      or strpos(customer.email, search.term) > 0
-      or strpos(customer.phone, search.term) > 0
-      or (search.term ~ '^\+?[0-9 ().-]+$' and search.digits <> ''
-        and strpos(regexp_replace(customer.phone, '[^0-9]', '', 'g'), search.digits) > 0));
-$$;
-revoke all on function public.landing_search_customers(text) from public, anon, authenticated, service_role;
-grant execute on function public.landing_search_customers(text) to authenticated;
-
--- Contador global acotado. Solo consume cupo tras una verificación válida de Turnstile.
-create table landing_private.customer_registration_quota (
-  singleton boolean primary key default true check (singleton),
-  window_start timestamptz not null,
-  attempts integer not null check (attempts between 1 and 120)
-);
-alter table landing_private.customer_registration_quota enable row level security;
-revoke all on table landing_private.customer_registration_quota from public, anon, authenticated, service_role;
-
--- Único punto de escritura pública indirecta, invocado por la Edge Function con su secreto.
+-- La Data API solo concede al visitante esta inserción, con respuesta vacía.
 create function public.landing_register_customer(
-  first_name text, last_name text, email text, phone text, subscribed boolean, consent_version text
+  first_name text, last_name text, email text, phone text, commercial_consent boolean
 )
-returns boolean
-language plpgsql security definer
+returns void
+language sql volatile security definer
 set search_path = ''
 as $$
-declare
-  hour_start timestamptz := date_trunc('hour', statement_timestamp(), 'UTC');
-begin
-  if subscribed is null or consent_version is distinct from 'landing-clientas-v1' then
-    raise exception 'Versión de consentimiento inválida.' using errcode = '22023';
-  end if;
-
-  insert into landing_private.customer_registration_quota as quota (window_start, attempts)
-  values (hour_start, 1)
-  on conflict (singleton) do update
-  set window_start = greatest(quota.window_start, excluded.window_start),
-      attempts = case when quota.window_start < excluded.window_start then 1 else quota.attempts + 1 end
-  where quota.window_start < excluded.window_start or quota.attempts < 120;
-
-  if not found then
-    return false;
-  end if;
-
   insert into public.landing_customers
     (first_name, last_name, email, phone, subscribed, consent_at, consent_source, consent_version)
-  values ($1, $2, $3, $4, $5,
-    case when $5 then statement_timestamp() end,
-    case when $5 then 'landing' end,
-    case when $5 then $6 end)
+  values (btrim(first_name), btrim(last_name), lower(btrim(email)), nullif(btrim(phone), ''),
+    commercial_consent,
+    case when commercial_consent then statement_timestamp() end,
+    case when commercial_consent then 'landing' end,
+    case when commercial_consent then 'landing-clientas-v1' end)
   on conflict on constraint landing_customers_email_key do nothing;
-
-  return true;
-end;
 $$;
-revoke all on function public.landing_register_customer(text, text, text, text, boolean, text)
+revoke all on function public.landing_register_customer(text, text, text, text, boolean)
   from public, anon, authenticated, service_role;
-grant execute on function public.landing_register_customer(text, text, text, text, boolean, text) to service_role;
+grant execute on function public.landing_register_customer(text, text, text, text, boolean) to anon;
 
 commit;

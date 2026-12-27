@@ -1,7 +1,3 @@
-export const consentVersion = 'landing-clientas-v1';
-export const consentText = 'Acepto recibir novedades y promociones de INÉDITA por correo electrónico.';
-export const challengeAction = 'landing_customer_signup';
-
 export function customerContact(input) {
   if (!input || typeof input !== 'object') return null;
   const clean = (name) => typeof input[name] === 'string' ? input[name].trim() : '';

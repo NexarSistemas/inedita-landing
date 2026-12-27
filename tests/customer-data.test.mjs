@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { customerContact, consentText, consentVersion } from '../supabase/functions/shared/customer-data.js';
+import { customerContact } from '../src/customer-data.js';
 import { customerCsv } from '../admin/customer-csv.js';
 
 const contact = {
@@ -15,8 +15,6 @@ test('normaliza el contacto e ignora campos de consentimiento ajenos', () => {
     first_name: 'María', last_name: 'Pérez', email: 'maria@example.org', phone: '+54 264 555-1234',
   });
   assert.equal(customerContact({ ...contact, phone: '' }).phone, null);
-  assert.match(consentText, /novedades y promociones/);
-  assert.equal(consentVersion, 'landing-clientas-v1');
 });
 
 test('rechaza nombres, correos o teléfonos inválidos', () => {
