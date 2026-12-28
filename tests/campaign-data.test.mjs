@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  campaignMessage, campaignPayload, campaignRepository, sameWhatsAppDestination, whatsappChat, whatsappMessage,
-  whatsappNumber,
+  campaignMessage, campaignPayload, campaignRepository, campaignTypes, duplicateCampaign,
+  sameWhatsAppDestination, whatsappChat, whatsappMessage, whatsappNumber,
 } from '../admin/campaign-data.js';
 import { isLandingImagePath } from '../src/image-path.js';
 
@@ -37,6 +37,50 @@ test('requiere un canal y valida enlaces, botones y longitudes antes de persisti
     assert.throws(() => campaignPayload({ ...fields, link_url: link }), /HTTPS/);
     assert.equal(campaignMessage({ ...fields, link_url: link }).link, null);
   }
+});
+
+test('conserva las campañas sin clasificar y duplica el contenido, incluida la ruta de imagen', () => {
+  assert.equal(campaignPayload(fields).campaign_type, null);
+  assert.throws(() => campaignPayload({ ...fields, campaign_type: 'otro' }), /tipo/);
+  for (const type of [...campaignTypes.keys(), null]) {
+    const content = campaignPayload({ ...fields, campaign_type: type, status: 'archived' }, {
+      promotionId: 'promoción', imagePath: promotionImage, hasImage: true,
+    });
+    const original = { ...content, id: 'original', updated_at: '2026-12-28' };
+    const duplicate = duplicateCampaign(original);
+    assert.equal(content.campaign_type, type);
+    assert.notEqual(duplicate.id, original.id);
+    assert.deepEqual(duplicate.payload, { ...content, status: 'draft' });
+    assert.equal(duplicate.file, undefined);
+    assert.equal(duplicate.previous, undefined);
+    assert.notEqual(duplicate.id, duplicateCampaign(original).id);
+  }
+});
+
+test('filtra por tipo antes de paginar y consulta totales por estado', async () => {
+  const calls = [];
+  const query = {};
+  for (const method of ['select', 'eq', 'is', 'order', 'range']) {
+    query[method] = (...args) => { calls.push([method, ...args]); return query; };
+  }
+  query.abortSignal = () => Promise.resolve({ data: [], count: 95 });
+  const repository = campaignRepository({
+    from(table) { calls.push(['from', table]); return query; },
+    storage: { from() { return {}; } },
+  });
+  await repository.list('draft', 1, 'first_purchase');
+  assert.deepEqual(calls.slice(2), [
+    ['eq', 'status', 'draft'], ['eq', 'campaign_type', 'first_purchase'],
+    ['order', 'updated_at', { ascending: false }], ['order', 'id'], ['range', 25, 50],
+  ]);
+  calls.length = 0;
+  await repository.list('archived', 0, 'unclassified');
+  assert.deepEqual(calls[3], ['is', 'campaign_type', null]);
+  calls.length = 0;
+  assert.equal(await repository.count('archived'), 95);
+  assert.deepEqual(calls, [
+    ['from', 'landing_campaigns'], ['select', 'id', { count: 'exact', head: true }], ['eq', 'status', 'archived'],
+  ]);
 });
 
 test('prepara WhatsApp individual con texto codificado, sin inferir números internacionales', () => {

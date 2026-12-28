@@ -31,9 +31,20 @@ values ('00000000-0000-4000-a000-000000000055', 'Campaña', 'Descripción origin
 
 do $$
 begin
-  assert (select status = 'draft' and email_enabled and whatsapp_enabled
+  assert (select status = 'draft' and email_enabled and whatsapp_enabled and campaign_type is null
     from public.landing_campaigns where id = '00000000-0000-4000-a000-000000000055');
 
+  insert into public.landing_campaigns (title, campaign_type) values ('Sin imagen', 'first_purchase');
+  begin
+    insert into public.landing_campaigns (title, image_alt) values ('Sin imagen', 'Texto sin imagen');
+    raise exception 'Se aceptó texto alternativo sin imagen';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.landing_campaigns (title, campaign_type) values ('Tipo inválido', 'otro');
+    raise exception 'Se aceptó un tipo de campaña inválido';
+  exception when check_violation then null;
+  end;
   begin
     insert into public.landing_campaigns (title, email_enabled) values ('Sin canales', false);
     raise exception 'Se aceptó una campaña sin canales';
@@ -58,7 +69,8 @@ end;
 $$;
 
 update public.landing_campaigns
-  set status = 'archived', image_path = 'campaigns/0e9b0c93-73e3-4f24-9341-aa4b2aec01da.webp'
+  set status = 'archived', campaign_type = 'loyalty',
+    image_path = 'campaigns/0e9b0c93-73e3-4f24-9341-aa4b2aec01da.webp'
   where id = '00000000-0000-4000-a000-000000000055';
 
 delete from public.landing_promotions where id = '00000000-0000-4000-a000-000000000054';
@@ -68,7 +80,7 @@ declare
   member_id uuid;
 begin
   assert (select status = 'archived' and source_promotion_id is null and description = 'Descripción original'
-    and image_path like 'campaigns/%' and updated_at >= created_at
+    and image_path like 'campaigns/%' and updated_at >= created_at and campaign_type = 'loyalty'
     from public.landing_campaigns where id = '00000000-0000-4000-a000-000000000055');
 
   foreach member_id in array array['00000000-0000-4000-a000-000000000052',

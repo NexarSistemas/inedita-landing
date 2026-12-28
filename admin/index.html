@@ -52,7 +52,7 @@
     <div class="panel" id="panel" hidden>
       <nav class="card menu" aria-label="Secciones del administrador">
         <a href="#inicio">Inicio</a>
-        <a href="#campanas">Campañas y comunicaciones</a>
+        <a href="#campanas">Campañas</a>
         <a href="#promociones">Promociones</a>
         <a href="#clientas">Clientas</a>
         <a href="#novedades">Novedades</a>
@@ -130,47 +130,81 @@
         <div id="campaigns" hidden>
           <p id="campaign-status" role="status" hidden></p>
           <p id="campaign-error" class="error" role="alert" hidden></p>
+          <button class="button secondary" id="campaign-retry" type="button" hidden>Reintentar operación</button>
           <div id="campaign-browser">
-            <div class="promotion-actions">
+            <div class="campaign-toolbar">
               <button class="button" id="campaign-new" type="button">Nueva campaña</button>
-              <label>Listado
-                <select id="campaign-list-status">
-                  <option value="draft">Borradores</option>
-                  <option value="archived">Historial</option>
+              <label>Filtrar por tipo
+                <select id="campaign-list-type">
+                  <option value="">Todos los tipos</option>
+                  <option value="unclassified">Sin clasificar</option>
                 </select>
               </label>
             </div>
-            <ul id="campaign-list" class="promotion-list" aria-label="Campañas"></ul>
-            <div id="campaign-pages" class="promotion-actions" hidden>
-              <button class="button secondary" id="campaign-prev" type="button">Anterior</button>
-              <button class="button secondary" id="campaign-next" type="button">Siguiente</button>
+            <div class="campaign-tabs" role="tablist" aria-label="Listados de campañas">
+              <button id="campaign-draft" role="tab" type="button" aria-selected="true" aria-controls="campaign-list-panel">Borradores <span id="campaign-draft-count" class="campaign-count"></span></button>
+              <button id="campaign-archived" role="tab" type="button" aria-selected="false" aria-controls="campaign-list-panel" tabindex="-1">Historial <span id="campaign-archived-count" class="campaign-count"></span></button>
+            </div>
+            <div id="campaign-list-panel" role="tabpanel" aria-labelledby="campaign-draft" tabindex="0">
+              <p id="campaign-empty" hidden></p>
+              <ul id="campaign-list" class="promotion-list" aria-label="Campañas"></ul>
+              <div id="campaign-pages" class="promotion-actions" aria-label="Páginas de campañas" hidden>
+                <button class="button secondary" id="campaign-prev" type="button">Anterior</button>
+                <button class="button secondary" id="campaign-next" type="button">Siguiente</button>
+              </div>
             </div>
           </div>
           <form id="campaign-form" method="post" aria-labelledby="campaign-editor-title" hidden>
             <h2 id="campaign-editor-title" tabindex="-1"></h2>
             <fieldset id="campaign-fields">
-              <label for="campaign-promotion">Promoción de origen (opcional)</label>
-              <div class="promotion-actions">
-                <select id="campaign-promotion"><option value="">Elegí una promoción</option></select>
-                <button class="button secondary" id="campaign-import" type="button" disabled>Usar título, descripción e imagen</button>
-              </div>
-              <label>Título <input name="title" maxlength="160" required></label>
-              <label>Descripción <textarea name="description" maxlength="2000" rows="2"></textarea></label>
-              <label>Texto <textarea name="body" maxlength="4000" rows="5"></textarea></label>
-              <label>Enlace <input name="link_url" type="url" maxlength="2048" placeholder="https://"></label>
-              <label>Cupón <input name="coupon" maxlength="80"></label>
-              <div class="promotion-grid">
-                <label>Texto del botón <input name="cta_label" maxlength="80"></label>
-                <label>Enlace del botón <input name="cta_url" type="url" maxlength="2048" placeholder="https://"></label>
-              </div>
-              <label>Imagen
-                <input name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="campaign-image-help">
-              </label>
-              <small id="campaign-image-help">JPG, PNG o WebP, hasta 5 MiB. La imagen es pública desde su carga, incluso en borradores.</small>
-              <button class="button secondary" id="campaign-clear-image" type="button" hidden>Quitar imagen</button>
-              <label>Texto alternativo <input name="image_alt" maxlength="250"></label>
-              <label class="visibility-option"><input name="email_enabled" type="checkbox" checked> Correo electrónico</label>
-              <label class="visibility-option"><input name="whatsapp_enabled" type="checkbox"> WhatsApp</label>
+              <section class="campaign-group" aria-labelledby="campaign-content-title">
+                <h3 id="campaign-content-title">Contenido de la campaña</h3>
+                <label id="campaign-promotion-label" for="campaign-promotion">Promoción de origen (opcional)</label>
+                <div id="campaign-promotion-actions" class="promotion-actions">
+                  <select id="campaign-promotion"><option value="">Elegí una promoción</option></select>
+                  <button class="button secondary" id="campaign-import" type="button" disabled>Usar título, descripción e imagen</button>
+                </div>
+                <label>Título <input name="title" maxlength="160" required></label>
+                <label>Tipo de campaña
+                  <select name="campaign_type" aria-describedby="campaign-type-help">
+                    <option value="">Sin clasificar</option>
+                  </select>
+                </label>
+                <small id="campaign-type-help"></small>
+                <label>Descripción <textarea name="description" maxlength="2000" rows="2"></textarea></label>
+                <label>Texto <textarea name="body" maxlength="4000" rows="5"></textarea></label>
+                <label>Enlace de referencia
+                  <input name="link_url" type="url" maxlength="2048" placeholder="https://" aria-describedby="campaign-reference-help">
+                </label>
+                <small id="campaign-reference-help">Página general relacionada con la campaña.</small>
+                <label>Cupón <input name="coupon" maxlength="80" aria-describedby="campaign-coupon-help"></label>
+                <small id="campaign-coupon-help">Ingresá un código previamente creado en Tiendanube para comunicarlo en el mensaje.</small>
+                <div class="promotion-grid">
+                  <label>Texto de acción <input name="cta_label" maxlength="80"></label>
+                  <div>
+                    <label>Destino del botón
+                      <input name="cta_url" type="url" maxlength="2048" placeholder="https://" aria-describedby="campaign-destination-help">
+                    </label>
+                    <small id="campaign-destination-help">Enlace HTTPS a un producto, una categoría, la tienda de Tiendanube u otra página.</small>
+                  </div>
+                </div>
+              </section>
+              <section class="campaign-group" aria-labelledby="campaign-media-title">
+                <h3 id="campaign-media-title">Material promocional</h3>
+                <label>Imagen
+                  <input name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="campaign-image-help">
+                </label>
+                <small id="campaign-image-help">JPG, PNG o WebP, hasta 5 MiB. La imagen es pública desde su carga, incluso en borradores.</small>
+                <button class="button secondary" id="campaign-clear-image" type="button" hidden>Quitar imagen</button>
+                <label>Texto alternativo <input name="image_alt" maxlength="250"></label>
+              </section>
+              <section class="campaign-group" aria-labelledby="campaign-channels-title">
+                <h3 id="campaign-channels-title">Canales y destinataria</h3>
+                <div class="campaign-channels" role="group" aria-label="Canales de la campaña">
+                  <label><input name="email_enabled" type="checkbox" checked><span>Correo electrónico</span></label>
+                  <label><input name="whatsapp_enabled" type="checkbox"><span>WhatsApp</span></label>
+                </div>
+              </section>
               <label>Estado
                 <select name="status">
                   <option value="draft">Borrador</option>
@@ -178,39 +212,47 @@
                 </select>
               </label>
             </fieldset>
-            <div class="promotion-actions">
-              <button class="button" id="campaign-save" type="submit">Guardar campaña</button>
-              <button class="button secondary" id="campaign-close" type="button">Volver al listado</button>
-            </div>
-            <section id="campaign-email-preview" aria-labelledby="campaign-email-title" hidden>
-              <h3 id="campaign-email-title">Vista previa de correo</h3>
-              <p>El envío por correo se habilitará después de verificar el dominio de INÉDITA en Resend.</p>
-              <div class="card campaign-message" id="campaign-email-message"></div>
+            <section id="campaign-contact" aria-labelledby="campaign-contact-title" hidden>
+              <h4 id="campaign-contact-title">Destinataria</h4>
+              <div id="campaign-picked" class="campaign-recipient" hidden>
+                <div id="campaign-picked-details"></div>
+                <button class="button secondary" id="campaign-change" type="button">Cambiar destinataria</button>
+              </div>
+              <div id="campaign-lookup">
+                <div class="campaign-search-row">
+                  <label>Nombre, correo o teléfono
+                    <input name="term" type="search" maxlength="160" form="campaign-search" required>
+                  </label>
+                  <button class="button secondary" id="campaign-search-submit" type="submit" form="campaign-search">Buscar</button>
+                </div>
+                <ul id="campaign-results" class="campaign-results" aria-label="Coincidencias"></ul>
+              </div>
+              <p id="campaign-consent" role="status"></p>
+              <div class="promotion-actions" id="campaign-wa-actions" hidden>
+                <button class="button secondary" id="campaign-copy" type="button">Copiar mensaje</button>
+                <button class="button secondary" id="campaign-download" type="button">Descargar imagen</button>
+                <button class="button" id="campaign-open" type="button">Abrir conversación</button>
+              </div>
             </section>
-            <section id="campaign-wa-preview" aria-labelledby="campaign-wa-title" hidden>
-              <h3 id="campaign-wa-title">Vista previa de WhatsApp</h3>
-              <img id="campaign-wa-image" class="promotion-preview" alt="" hidden>
-              <textarea id="campaign-wa-message" aria-label="Mensaje de WhatsApp" rows="6" readonly></textarea>
+            <section class="campaign-group" aria-labelledby="campaign-save-title">
+              <h3 id="campaign-save-title">Guardado y vistas previas</h3>
+              <div class="promotion-actions">
+                <button class="button" id="campaign-save" type="submit">Guardar campaña</button>
+                <button class="button secondary" id="campaign-close" type="button">Volver al listado</button>
+              </div>
+              <section id="campaign-email-preview" aria-labelledby="campaign-email-title" hidden>
+                <h3 id="campaign-email-title">Vista previa de correo</h3>
+                <p>El envío por correo se habilitará después de verificar el dominio de INÉDITA en Resend.</p>
+                <div class="card campaign-message" id="campaign-email-message"></div>
+              </section>
+              <section id="campaign-wa-preview" aria-labelledby="campaign-wa-title" hidden>
+                <h3 id="campaign-wa-title">Vista previa de WhatsApp</h3>
+                <img id="campaign-wa-image" class="promotion-preview" alt="" hidden>
+                <textarea id="campaign-wa-message" aria-label="Mensaje de WhatsApp" rows="6" readonly></textarea>
+              </section>
             </section>
           </form>
-          <section id="campaign-contact" aria-labelledby="campaign-contact-title" hidden>
-            <h3 id="campaign-contact-title">Seleccionar una clienta</h3>
-            <form id="campaign-search">
-              <label>Nombre, correo o teléfono
-                <input name="term" type="search" maxlength="160" required>
-              </label>
-              <button class="button secondary" type="submit">Buscar</button>
-            </form>
-            <label>Resultados
-              <select id="campaign-customer"><option value="">Elegí una clienta</option></select>
-            </label>
-            <p id="campaign-consent" role="status"></p>
-            <div class="promotion-actions" id="campaign-wa-actions" hidden>
-              <button class="button secondary" id="campaign-copy" type="button">Copiar mensaje</button>
-              <button class="button secondary" id="campaign-download" type="button">Descargar imagen</button>
-              <button class="button" id="campaign-open" type="button">Abrir conversación</button>
-            </div>
-          </section>
+          <form id="campaign-search" role="search" aria-label="Buscar clientas"></form>
         </div>
         <div id="promotions" hidden>
           <p id="promotions-status" role="status"></p>

@@ -1,6 +1,6 @@
 import {
-  campaignMessage, campaignPageSize, campaignPayload, campaignRepository, sameWhatsAppDestination,
-  whatsappChat, whatsappMessage, whatsappNumber,
+  campaignMessage, campaignPageSize, campaignPayload, campaignRepository, campaignTypes,
+  duplicateCampaign, sameWhatsAppDestination, whatsappChat, whatsappMessage, whatsappNumber,
 } from './campaign-data.js';
 import { promotionRepository, validateImageFile } from './promotion-data.js';
 
@@ -40,7 +40,11 @@ export function mountCampaigns(client, showNotice) {
   const fieldset = find('fields');
   const save = find('save');
   const close = find('close');
-  const filter = find('list-status');
+  const filter = find('list-type');
+  const tabs = { draft: find('draft'), archived: find('archived') };
+  const tabNames = Object.keys(tabs);
+  const empty = find('empty');
+  const retry = find('retry');
   const list = find('list');
   const pages = find('pages');
   const prev = find('prev');
@@ -50,7 +54,11 @@ export function mountCampaigns(client, showNotice) {
   const clearImage = find('clear-image');
   const contact = find('contact');
   const search = find('search');
-  const customer = find('customer');
+  const results = find('results');
+  const lookup = find('lookup');
+  const picked = find('picked');
+  const submitSearch = find('search-submit');
+  let matches = [];
   const consent = find('consent');
   const waActions = find('wa-actions');
   const copy = find('copy');
@@ -60,6 +68,12 @@ export function mountCampaigns(client, showNotice) {
   const repository = campaignRepository(client);
   const promotions = promotionRepository(client);
 
+  for (const [value, [label]] of campaignTypes) {
+    filter.add(option(label, value), filter.options[filter.options.length - 1]);
+    fields.campaign_type.add(option(label, value));
+  }
+
+  let tab = 'draft';
   let page = 0;
   let listVersion = 0;
   let generation = 0;
@@ -69,7 +83,9 @@ export function mountCampaigns(client, showNotice) {
   let validatingImage = false;
   let preparing = false;
   let previous;
+  let readOnly = false;
   let retryOperation;
+  let pendingListSave;
   let source;
   let imagePath;
   let file;
@@ -81,7 +97,7 @@ export function mountCampaigns(client, showNotice) {
     const result = Object.fromEntries(textFields.map((name) => [name, fields[name].value]));
     return {
       ...result, email_enabled: fields.email_enabled.checked, whatsapp_enabled: fields.whatsapp_enabled.checked,
-      status: fields.status.value,
+      status: fields.status.value, campaign_type: fields.campaign_type.value,
     };
   }
 
@@ -97,10 +113,12 @@ export function mountCampaigns(client, showNotice) {
     const draft = readFields();
     const message = campaignMessage(draft);
     const url = objectUrl || repository.imageUrl(imagePath);
-    clearImage.hidden = !url;
+    clearImage.hidden = readOnly || !url;
     find('email-preview').hidden = !draft.email_enabled;
     find('wa-preview').hidden = !draft.whatsapp_enabled;
-    contact.hidden = !draft.email_enabled && !draft.whatsapp_enabled;
+    contact.hidden = readOnly || (!draft.email_enabled && !draft.whatsapp_enabled);
+    find('type-help').textContent = campaignTypes.get(draft.campaign_type)?.[1] ??
+      'El tipo organiza las campañas y es independiente de los permisos y cupones.';
 
     const content = document.createDocumentFragment();
     message.parts.forEach((text, index) => {
@@ -143,12 +161,15 @@ export function mountCampaigns(client, showNotice) {
         : 'WhatsApp sin autorización vigente.');
     }
     consent.textContent = messages.join(' ');
+    picked.hidden = !selected;
+    lookup.hidden = Boolean(selected);
+    if (selected) find('picked-details').replaceChildren(customerDetails(selected));
     updateActions();
   }
 
   function setBusy(value) {
     busy = value;
-    fieldset.disabled = value || Boolean(retryOperation);
+    fieldset.disabled = readOnly || value || Boolean(retryOperation);
     save.disabled = value || validatingImage;
     close.disabled = value;
     updateActions();
@@ -170,14 +191,16 @@ export function mountCampaigns(client, showNotice) {
     selected = undefined;
     preparing = false;
     search.reset();
-    search.querySelector('button').disabled = false;
-    customer.replaceChildren(option('Elegí una clienta'));
+    submitSearch.disabled = false;
+    matches = [];
+    results.replaceChildren();
     consent.textContent = '';
   }
 
   function leaveEditor() {
     ++generation;
     retryOperation = previous = source = undefined;
+    readOnly = false;
     sources = new Map();
     clearContact();
     setImage();
@@ -192,27 +215,77 @@ export function mountCampaigns(client, showNotice) {
 
   function renderRow(row) {
     const item = document.createElement('li');
-    item.className = 'promotion-item card';
+    item.className = 'promotion-item card campaign-item';
+    const summary = document.createElement('div');
+    summary.className = 'campaign-summary';
+    const imageUrl = repository.imageUrl(row.image_path);
+    if (imageUrl) {
+      const image = document.createElement('img');
+      image.className = 'entry-thumbnail';
+      image.loading = 'lazy';
+      previewImage(image, imageUrl, row.image_alt ?? '');
+      summary.append(image);
+    }
+    const body = document.createElement('div');
     const title = document.createElement('h3');
     title.textContent = row.title;
+    const labels = document.createElement('div');
+    labels.className = 'campaign-badges';
+    const archived = row.status === 'archived';
+    for (const label of [campaignTypes.get(row.campaign_type)?.[0] ?? 'Sin clasificar', archived ? 'Archivada' : 'Borrador']) {
+      const badge = document.createElement('span');
+      badge.className = 'promotion-badge';
+      badge.textContent = label;
+      labels.append(badge);
+    }
     const detail = document.createElement('p');
     const channels = [row.email_enabled && 'Correo', row.whatsapp_enabled && 'WhatsApp'].filter(Boolean);
-    detail.textContent = channels.join(' y ') + ' · Actualizada el ' + date.format(new Date(row.updated_at));
+    const modified = document.createElement('time');
+    modified.dateTime = row.updated_at;
+    modified.textContent = date.format(new Date(row.updated_at));
+    detail.append(channels.join(' y '), ' · Actualizada el ', modified);
+    body.append(title, labels, detail);
+    summary.append(body);
     const actions = document.createElement('div');
-    actions.className = 'promotion-actions';
-    actions.append(button('Editar', () => void edit(row)), button('Eliminar', () => void remove(row)));
-    item.append(title, detail, actions);
+    actions.className = 'promotion-actions campaign-row-actions';
+    actions.append(
+      button(archived ? 'Ver campaña' : 'Editar', () => void edit(row, archived)),
+      button(archived ? 'Duplicar como borrador' : 'Duplicar', () => {
+        void saveFromList(duplicateCampaign(row), 'Campaña duplicada como borrador.');
+      }),
+      button(archived ? 'Restaurar como borrador' : 'Archivar', () => {
+        const status = archived ? 'draft' : 'archived';
+        void saveFromList({ id: row.id, previous: row, payload: { status } },
+          archived ? 'Campaña restaurada como borrador.' : 'Campaña archivada.');
+      }),
+      button('Eliminar', () => void remove(row)),
+    );
+    item.append(summary, actions);
     return item;
+  }
+
+  function setTab(value) {
+    tab = value;
+    page = 0;
+    for (const name of tabNames) {
+      tabs[name].setAttribute('aria-selected', String(name === tab));
+      tabs[name].tabIndex = name === tab ? 0 : -1;
+    }
+    find('list-panel').setAttribute('aria-labelledby', tabs[tab].id);
   }
 
   async function load(message = '') {
     const request = ++listVersion;
     list.replaceChildren();
-    pages.hidden = true;
+    empty.hidden = pages.hidden = true;
     showNotice(status, 'Cargando campañas…');
     try {
-      const rows = await repository.list(filter.value, page);
+      const [rows, ...counts] = await Promise.all([
+        repository.list(tab, page, filter.value),
+        ...tabNames.map((name) => repository.count(name).catch(() => null)),
+      ]);
       if (request !== listVersion) return;
+      tabNames.forEach((name, index) => { find(name + '-count').textContent = counts[index] ?? ''; });
       if (!rows.length && page > 0) {
         page -= 1;
         return await load(message);
@@ -221,7 +294,10 @@ export function mountCampaigns(client, showNotice) {
       prev.disabled = page === 0;
       next.disabled = rows.length <= campaignPageSize;
       pages.hidden = prev.disabled && next.disabled;
-      showNotice(status, [message, !rows.length && 'No hay campañas en este listado.'].filter(Boolean).join(' '));
+      const collection = tab === 'draft' ? 'campañas en borradores' : 'campañas en el historial';
+      empty.textContent = 'No hay ' + collection + (filter.value ? ' para el tipo seleccionado.' : '.');
+      empty.hidden = rows.length > 0;
+      showNotice(status, message);
     } catch {
       if (request !== listVersion) return;
       showNotice(status);
@@ -229,26 +305,35 @@ export function mountCampaigns(client, showNotice) {
     }
   }
 
-  async function edit(row) {
-    if (busy || !form.hidden) return;
+  async function edit(row, view = false) {
+    if (busy || pendingListSave || !form.hidden) return;
     const current = ++generation;
     previous = row;
+    readOnly = view;
     source = row?.source_promotion_id;
     setImage(null, row?.image_path);
     for (const name of textFields) fields[name].value = row?.[name] ?? '';
     fields.email_enabled.checked = row?.email_enabled ?? true;
     fields.whatsapp_enabled.checked = row?.whatsapp_enabled ?? false;
     fields.status.value = row?.status ?? 'draft';
+    fields.campaign_type.value = row?.campaign_type ?? '';
+    fields.campaign_type.required = !row || Boolean(row.campaign_type);
+    fields.campaign_type.options[0].textContent = !row ? 'Elegí un tipo' : 'Sin clasificar';
     browser.hidden = true;
     form.hidden = false;
+    save.hidden = readOnly;
+    setBusy(false);
     showNotice(status);
     showNotice(error);
     const heading = find('editor-title');
-    heading.textContent = row ? 'Editar campaña' : 'Nueva campaña';
+    heading.textContent = view ? 'Campaña archivada' : row ? 'Editar campaña' : 'Nueva campaña';
     heading.focus();
     promotion.replaceChildren(option('Cargando promociones…'));
     promotion.disabled = importPromotion.disabled = true;
+    find('promotion-actions').hidden = find('promotion-label').hidden = view;
+    find('save-title').textContent = view ? 'Vistas previas' : 'Guardado y vistas previas';
     renderPreview();
+    if (view) return;
 
     try {
       const rows = await promotions.list();
@@ -264,21 +349,50 @@ export function mountCampaigns(client, showNotice) {
     }
   }
 
-  async function remove(row) {
-    if (busy || !window.confirm('¿Eliminar definitivamente la campaña «' + row.title + '»?')) return;
+  async function mutateList(action, message) {
+    if (busy) return;
     busy = true;
     browser.inert = true;
+    retry.disabled = true;
     const current = generation;
     showNotice(error);
     try {
-      const result = await repository.remove(row);
+      const result = await action(() => current === generation);
+      if (current !== generation) return;
+      retry.hidden = !pendingListSave;
+      await load(result.error ? '' : message);
       if (current !== generation) return;
       if (result.error) showNotice(error, result.error);
-      await load(result.error ? '' : 'Campaña eliminada.');
+    } catch {
+      if (current === generation) showNotice(error, 'No pudimos confirmar la operación. Revisá el listado y reintentá.');
     } finally {
-      if (current === generation) busy = browser.inert = false;
+      if (current === generation) {
+        busy = retry.disabled = false;
+        browser.inert = Boolean(pendingListSave);
+        (pendingListSave ? retry : tabs[tab]).focus();
+      }
     }
   }
+
+  async function saveFromList(operation, message) {
+    await mutateList(async (isCurrent) => {
+      const result = await repository.save(operation, isCurrent);
+      if (isCurrent()) {
+        pendingListSave = result.error && operation.uncertain && !result.refresh ? { operation, message } : undefined;
+        if (pendingListSave) result.error = 'No pudimos confirmar el cambio. Reintentá la misma operación.';
+      }
+      return result;
+    }, message);
+  }
+
+  async function remove(row) {
+    if (busy || !window.confirm('¿Eliminar definitivamente la campaña «' + row.title + '»?')) return;
+    await mutateList(() => repository.remove(row), 'Campaña eliminada.');
+  }
+
+  retry.addEventListener('click', () => {
+    if (pendingListSave) void saveFromList(pendingListSave.operation, pendingListSave.message);
+  });
 
   promotion.addEventListener('change', () => { importPromotion.disabled = !promotion.value; });
   importPromotion.addEventListener('click', () => {
@@ -296,7 +410,13 @@ export function mountCampaigns(client, showNotice) {
     fields.image_alt.value = '';
     renderPreview();
   });
-  form.addEventListener('input', renderPreview);
+  form.addEventListener('input', (event) => {
+    if (event.target === fields.email_enabled || event.target === fields.whatsapp_enabled) {
+      if (selected && !eligible(selected)) selected = undefined;
+      renderMatches();
+    }
+    renderPreview();
+  });
 
   fields.image.addEventListener('change', async () => {
     const candidate = fields.image.files[0];
@@ -324,7 +444,7 @@ export function mountCampaigns(client, showNotice) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (busy || validatingImage) return;
+    if (readOnly || busy || validatingImage) return;
     showNotice(error);
     let operation = retryOperation;
     if (!operation) {
@@ -352,9 +472,11 @@ export function mountCampaigns(client, showNotice) {
       } else if (result.error) {
         showNotice(error, result.error);
       } else {
-        filter.value = operation.payload.status;
-        page = 0;
+        setTab(operation.payload.status);
+        const savedType = operation.payload.campaign_type ?? 'unclassified';
+        if (filter.value && filter.value !== savedType) filter.value = '';
         leaveEditor();
+        tabs[tab].focus();
         await load('Campaña guardada.');
       }
     } catch {
@@ -366,11 +488,31 @@ export function mountCampaigns(client, showNotice) {
 
   find('new').addEventListener('click', () => void edit());
   close.addEventListener('click', () => {
+    const hadCampaign = Boolean(previous);
     leaveEditor();
     showNotice(error);
     void load();
-    find('new').focus();
+    (hadCampaign ? tabs[tab] : find('new')).focus();
   });
+  for (const [index, name] of tabNames.entries()) {
+    const activate = (value) => {
+      if (value === tab) return;
+      setTab(value);
+      showNotice(error);
+      void load();
+    };
+    tabs[name].addEventListener('click', () => activate(name));
+    tabs[name].addEventListener('keydown', (event) => {
+      const target = {
+        ArrowLeft: tabNames.at(index - 1), ArrowRight: tabNames[(index + 1) % tabNames.length],
+        Home: tabNames[0], End: tabNames.at(-1),
+      }[event.key];
+      if (!target) return;
+      event.preventDefault();
+      activate(target);
+      tabs[target].focus();
+    });
+  }
   filter.addEventListener('change', () => {
     page = 0;
     showNotice(error);
@@ -379,44 +521,87 @@ export function mountCampaigns(client, showNotice) {
   prev.addEventListener('click', () => { page -= 1; void load(); });
   next.addEventListener('click', () => { page += 1; void load(); });
 
+  function eligible(row) {
+    return row && ((fields.email_enabled.checked && row.subscribed) ||
+      (fields.whatsapp_enabled.checked && whatsappNumber(row)));
+  }
+
+  function customerDetails(row) {
+    const details = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = row.first_name + ' ' + row.last_name;
+    const destinations = document.createElement('div');
+    destinations.textContent = [row.email, row.phone].filter(Boolean).join(' · ');
+    const badges = document.createElement('div');
+    badges.className = 'campaign-badges';
+    for (const [channel, allowed] of [['Correo', row.subscribed], ['WhatsApp', row.whatsapp_subscribed]]) {
+      const badge = document.createElement('small');
+      badge.className = allowed ? 'campaign-granted' : '';
+      badge.textContent = channel + (allowed ? ' autorizado' : ' sin permiso');
+      badges.append(badge);
+    }
+    details.append(name, destinations, badges);
+    return details;
+  }
+
+  function renderMatches() {
+    results.replaceChildren(...matches.map((row) => {
+      const item = document.createElement('li');
+      item.className = 'campaign-recipient';
+      const select = button('Seleccionar', () => void choose(row));
+      select.setAttribute('aria-label', 'Seleccionar a ' + row.first_name + ' ' + row.last_name);
+      select.disabled = !eligible(row);
+      item.append(customerDetails(row), select);
+      return item;
+    }));
+  }
+
+  async function choose(row) {
+    const request = ++selectionVersion;
+    consent.textContent = 'Verificando permisos…';
+    try {
+      const current = await repository.customer(row.id);
+      if (request !== selectionVersion) return;
+      const verified = current && { ...row, ...current };
+      if (!eligible(verified)) {
+        consent.textContent = 'La clienta ya no tiene autorización utilizable para los canales elegidos.';
+        return;
+      }
+      selected = verified;
+      renderConsent();
+      find('change').focus();
+    } catch {
+      if (request === selectionVersion) consent.textContent = 'No pudimos comprobar el permiso. Volvé a seleccionar la clienta.';
+    }
+  }
+
+  find('change').addEventListener('click', () => {
+    ++selectionVersion;
+    selected = undefined;
+    renderConsent();
+    search.elements.term.focus();
+  });
+
   search.addEventListener('submit', async (event) => {
     event.preventDefault();
     const term = search.elements.term.value.trim();
     if (!term) return;
     const request = ++selectionVersion;
-    const submit = search.querySelector('button');
-    submit.disabled = true;
-    customer.replaceChildren(option('Buscando…'));
-    selected = undefined;
-    renderConsent();
+    submitSearch.disabled = true;
+    matches = [];
+    renderMatches();
+    consent.textContent = 'Buscando…';
     try {
       const rows = await repository.searchCustomers(term);
       if (request !== selectionVersion) return;
-      customer.replaceChildren(option(rows.length ? 'Elegí una clienta' : 'Sin resultados'),
-        ...rows.map((row) => option(row.first_name + ' ' + row.last_name, row.id)));
-      if (rows.length === 25) consent.textContent = 'Hasta 25 resultados. Acotá la búsqueda si hace falta.';
+      matches = rows;
+      renderMatches();
+      consent.textContent = !rows.length ? 'Sin resultados.' :
+        rows.length === 25 ? 'Hasta 25 resultados. Acotá la búsqueda si hace falta.' : '';
     } catch {
-      if (request === selectionVersion) customer.replaceChildren(option('No se pudo buscar. Reintentá.'));
+      if (request === selectionVersion) consent.textContent = 'No se pudo buscar. Reintentá.';
     } finally {
-      if (request === selectionVersion) submit.disabled = false;
-    }
-  });
-
-  customer.addEventListener('change', async () => {
-    const id = customer.value;
-    const request = ++selectionVersion;
-    selected = undefined;
-    renderConsent();
-    if (!id) return;
-    consent.textContent = 'Verificando permisos…';
-    try {
-      const row = await repository.customer(id);
-      if (request !== selectionVersion) return;
-      selected = row;
-      renderConsent();
-      if (!row) consent.textContent = 'La clienta ya no está disponible.';
-    } catch {
-      if (request === selectionVersion) consent.textContent = 'No pudimos comprobar el permiso. Volvé a seleccionar la clienta.';
+      if (request === selectionVersion) submitSearch.disabled = false;
     }
   });
 
@@ -443,12 +628,14 @@ export function mountCampaigns(client, showNotice) {
     try {
       const current = await repository.customer(before.id);
       if (!active()) return;
-      selected = current;
-      renderConsent();
       if (!sameWhatsAppDestination(before, current)) {
-        consent.textContent = 'El permiso o el teléfono cambió. Volvé a seleccionar la clienta antes de continuar.';
+        matches = current
+          ? matches.map((row) => row.id === current.id ? { ...row, ...current } : row)
+          : matches.filter((row) => row.id !== before.id);
         selected = undefined;
-        customer.value = '';
+        renderMatches();
+        renderConsent();
+        consent.textContent = 'El permiso o el teléfono cambió. Volvé a seleccionar la clienta antes de continuar.';
         return;
       }
       if (action === open) {
@@ -500,8 +687,11 @@ export function mountCampaigns(client, showNotice) {
     leaveEditor();
     root.hidden = true;
     browser.inert = false;
-    filter.value = 'draft';
-    page = 0;
+    pendingListSave = undefined;
+    retry.hidden = true;
+    for (const name of tabNames) find(name + '-count').textContent = '';
+    filter.value = '';
+    setTab('draft');
     list.replaceChildren();
     showNotice(status);
     showNotice(error);

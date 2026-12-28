@@ -2,9 +2,15 @@
 
 El panel `/admin/#campanas` guarda campañas en `landing_campaigns`. El
 listado de borradores y el historial se comparten entre administradoras
-activas. Para conservar una campaña en el historial, guardala como archivada.
-Podés volver a abrirla, devolverla a borradores o eliminarla. El historial
-muestra campañas archivadas y sus datos guardados.
+activas. Cada pestaña muestra su total, independientemente del filtro por
+tipo. Desde Borradores podés editar, duplicar, archivar o eliminar una
+campaña. Desde Historial podés ver su contenido y vistas previas, duplicarla
+como borrador, restaurarla o eliminarla. El estado «Archivada» indica que
+la campaña se guardó en el historial.
+
+El tipo sirve para organizar las campañas. Las campañas ya guardadas
+pueden seguir sin clasificar. Duplicar crea un borrador con el mismo
+contenido y la misma referencia de imagen en Storage.
 
 «Usar título, descripción e imagen» copia el texto de la promoción en la
 campaña y reutiliza su ruta de Storage. Editar la promoción posteriormente
@@ -47,7 +53,15 @@ y guarda el contenido.
 
 ## Validación local
 
-Aplicá la migración sobre una base Supabase descartable con las migraciones
-previas. Ejecutá `supabase/tests/landing_campaigns.sql` y
+La migración `20261228154306_landing_campaign_types.sql` agrega una columna
+opcional con tres valores válidos y corrige la restricción que impedía
+guardar una campaña sin imagen. Requiere la tabla de la PR #19.
+En producción, el mismo SQL de la PR #19 figura como `20261228151057` en
+Supabase y como `20261228150000` en Git. Conciliá esas versiones del
+historial antes de un despliegue por CLI para evitar ejecutar dos veces
+la creación de la tabla.
+
+Aplicá las migraciones sobre una base Supabase descartable. Ejecutá
+`supabase/tests/landing_campaigns.sql` y
 `supabase/tests/landing_clientas.sql` con `psql -v ON_ERROR_STOP=1`, y
 `node --test tests/*.test.mjs` desde la raíz.
