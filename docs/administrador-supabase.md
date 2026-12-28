@@ -401,7 +401,7 @@ La landing carga el script oficial de Instagram (embed.js) al acercarse a la
 galería. Cada ficha mantiene un enlace a la publicación, incluso si Instagram
 bloquea la inserción o falla la carga del script.
 
-La migración 20261228160000_landing_instagram_imagen_opcional.sql permite
+La migración 20261228190613_landing_instagram_imagen_opcional.sql permite
 guardar fichas sin imagen. Conserva las rutas, los archivos y las políticas
 existentes. Para habilitar nuevas altas sin imagen, aplicar la migración con
 autorización antes de publicar el administrador actualizado.
