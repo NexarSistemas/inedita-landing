@@ -63,6 +63,7 @@ function mountEntries(client, showNotice, section) {
   let busy = false;
   let loading = false;
   let loaded = false;
+  let listRequest;
   let timer;
   let clock;
   let timeRequest;
@@ -283,8 +284,12 @@ function mountEntries(client, showNotice, section) {
     void syncClock();
   }
 
-  async function loadList(message = '') {
-    if (loading) return;
+  function loadList(message = '') {
+    if (!loading) listRequest = fetchList(message);
+    return listRequest;
+  }
+
+  async function fetchList(message) {
     const current = revision;
     loading = true;
     reloadButton.disabled = true;
@@ -487,14 +492,16 @@ function mountEntries(client, showNotice, section) {
   return {
     setVisible(visible) {
       root.hidden = !visible;
-      if (visible && !loaded && !loading && form.hidden) void loadList();
+      if (visible && !loaded && !loading && form.hidden) return loadList();
       else if (visible) void syncClock();
       else if (!simple) clearClock();
+      if (visible && loading) return listRequest;
     },
     reset() {
       revision++;
       loading = false;
       loaded = false;
+      listRequest = undefined;
       createButton.disabled = true;
       reloadButton.disabled = false;
       setBusy(false);

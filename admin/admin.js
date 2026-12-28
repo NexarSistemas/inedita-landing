@@ -9,7 +9,7 @@
   const heading = document.querySelector('#section-title');
   const sections = new Map([
     ['clientas', ['Clientas', 'Administrá los registros y los permisos de contacto por correo electrónico y WhatsApp.']],
-    ['inicio', ['Inicio', 'Elegí una sección para abrir su espacio de administración.']],
+    ['inicio', ['Inicio', 'Consultá el estado de la landing y accedé a las tareas frecuentes.']],
     ['promociones', ['Promociones', 'Gestioná las publicaciones y su vigencia.']],
     ['campanas', ['Campañas y comunicaciones', 'Prepará borradores de correo y comunicaciones individuales por WhatsApp.']],
     ['instagram', ['Instagram', 'Gestioná las fotos y enlaces a publicaciones de Instagram.']],
@@ -27,6 +27,13 @@
   let authAction = false;
   let logoutPending = false;
   let revision = 0;
+  let shortcut;
+  for (const link of document.querySelectorAll('#dashboard [data-create]')) {
+    link.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      shortcut = link;
+    });
+  }
 
   function showNotice(element, message = '') {
     element.textContent = message;
@@ -36,6 +43,7 @@
   function showLogin(message = '') {
     panel.hidden = true;
     resetModules();
+    shortcut = undefined;
     retrySignout.textContent = 'Cerrar sesión';
     retrySignout.hidden = !hasSession;
     login.hidden = false;
@@ -49,12 +57,17 @@
     const section = sections.has(hash) ? hash : 'inicio';
     const [title, detail] = sections.get(section);
     heading.textContent = title;
-    modules.forEach((module, key) => module.setVisible(section === key));
+    let ready;
+    modules.forEach((module, key) => {
+      const result = module.setVisible(section === key);
+      if (section === key) ready = result;
+    });
     document.querySelector('#section-detail').textContent = detail;
     for (const link of panel.querySelectorAll('nav a')) {
       if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
+    return ready;
   }
 
   async function verifyAccess(focusHeading = false) {
@@ -84,9 +97,17 @@
     }
 
     showNotice(status);
-    renderSection();
+    const ready = renderSection();
+    const action = shortcut;
+    shortcut = undefined;
     panel.hidden = false;
     if (focusHeading) heading.focus();
+    if (action) {
+      await ready;
+      if (revision === check && !panel.hidden && location.hash === action.hash) {
+        document.getElementById(action.dataset.create).click();
+      }
+    }
   }
 
   async function signOut(message = '') {
@@ -172,13 +193,15 @@
           detectSessionInUrl: false,
         },
       });
-      const [{ mountPromotions, mountProducts, mountNews, mountInstagram }, { mountContent }, { mountHero }, { mountCustomers }, { mountCampaigns }] = await Promise.all([
+      const [{ mountPromotions, mountProducts, mountNews, mountInstagram }, { mountContent }, { mountHero }, { mountCustomers }, { mountCampaigns }, { mountDashboard }] = await Promise.all([
         import('./admin-promotions.js'),
         import('./admin-content.js'),
         import('./admin-hero.js'),
         import('./admin-customers.js'),
         import('./admin-campaigns.js'),
+        import('./admin-dashboard.js'),
       ]);
+      modules.set('inicio', mountDashboard(client));
       modules.set('campanas', mountCampaigns(client, showNotice));
       modules.set('clientas', mountCustomers(client, showNotice));
       modules.set('promociones', mountPromotions(client, showNotice));

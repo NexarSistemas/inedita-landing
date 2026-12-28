@@ -66,6 +66,43 @@
       <section class="card section" aria-labelledby="section-title">
         <h1 id="section-title" tabindex="-1"></h1>
         <p id="section-detail"></p>
+        <div id="dashboard" hidden>
+          <section aria-labelledby="dashboard-summary">
+            <h2 id="dashboard-summary">Resumen administrativo</h2>
+            <dl class="dashboard-grid">
+              <div class="card">
+                <dt>Clientas</dt>
+                <dd><span data-indicator="customers" role="status"></span></dd>
+                <dd class="dashboard-caption">Total de registros</dd>
+              </div>
+              <div class="card">
+                <dt>Promociones</dt>
+                <dd><span data-indicator="promotions" role="status"></span></dd>
+                <dd class="dashboard-caption">Publicaciones activas</dd>
+              </div>
+              <div class="card">
+                <dt>Campañas</dt>
+                <dd><span data-indicator="campaigns" role="status"></span></dd>
+                <dd class="dashboard-caption">Borradores</dd>
+              </div>
+              <div class="card">
+                <dt>Productos</dt>
+                <dd><span data-indicator="products" role="status"></span></dd>
+                <dd class="dashboard-caption">Destacados publicados</dd>
+              </div>
+            </dl>
+          </section>
+          <section aria-labelledby="dashboard-shortcuts">
+            <h2 id="dashboard-shortcuts">Accesos rápidos</h2>
+            <ul class="dashboard-grid dashboard-links">
+              <li><a href="#promociones" data-create="new-promotion">Crear promoción <span aria-hidden="true">›</span></a></li>
+              <li><a href="#campanas" data-create="campaign-new">Nueva campaña <span aria-hidden="true">›</span></a></li>
+              <li><a href="#clientas">Administrar clientas <span aria-hidden="true">›</span></a></li>
+              <li><a href="#portada">Editar portada <span aria-hidden="true">›</span></a></li>
+              <li><a href="../" target="_blank" rel="noopener noreferrer">Ver landing <span aria-hidden="true">↗</span></a></li>
+            </ul>
+          </section>
+        </div>
         <div id="customers" hidden>
           <p id="customers-status" role="status" hidden></p>
           <p class="error" id="customers-error" role="alert" hidden></p>
