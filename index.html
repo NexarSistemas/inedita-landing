@@ -124,7 +124,7 @@
     <section class="shell customer-signup" id="registro" aria-labelledby="titulo-registro">
       <div>
         <h2 id="titulo-registro">Registrate en INÉDITA</h2>
-        <p>Guardaremos tus datos para gestionar tu registro. Para corregirlos o pedir su eliminación, contactanos por <a href="https://www.instagram.com/ineditasanjuan/" target="_blank" rel="noopener noreferrer">Instagram</a>.</p>
+        <p>Guardaremos tus datos para gestionar tu registro. Para cambiar tus preferencias, corregir tus datos o pedir su eliminación, contactanos por <a href="https://www.instagram.com/ineditasanjuan/" target="_blank" rel="noopener noreferrer">Instagram</a>.</p>
       </div>
       <form id="customer-signup-form" method="post" hidden>
         <fieldset disabled>
@@ -132,11 +132,15 @@
             <label>Nombre <input name="first_name" autocomplete="given-name" maxlength="80" required></label>
             <label>Apellido <input name="last_name" autocomplete="family-name" maxlength="80" required></label>
             <label>Correo electrónico <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
-            <label>Teléfono (opcional) <input name="phone" type="tel" autocomplete="tel" maxlength="30"></label>
+            <label>Teléfono (requerido para WhatsApp) <input name="phone" type="tel" autocomplete="tel" maxlength="30"></label>
           </div>
           <label class="signup-consent">
-            <input name="subscribed" type="checkbox">
+            <input name="email_consent" type="checkbox">
             <span>Acepto recibir novedades y promociones de INÉDITA por correo electrónico.</span>
+          </label>
+          <label class="signup-consent">
+            <input name="whatsapp_consent" type="checkbox">
+            <span>Acepto recibir novedades y promociones de INÉDITA por WhatsApp.</span>
           </label>
           <button class="cta" type="submit">Registrarme</button>
         </fieldset>

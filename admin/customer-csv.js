@@ -4,10 +4,16 @@ const columns = [
   ['Correo electrónico', 'email'],
   ['Teléfono', 'phone'],
   ['Fecha de registro', 'created_at'],
-  ['Suscripción', 'subscribed'],
-  ['Fecha de consentimiento', 'consent_at'],
-  ['Origen del consentimiento', 'consent_source'],
-  ['Versión del consentimiento', 'consent_version'],
+  ['Correo autorizado', 'subscribed'],
+  ['Fecha de consentimiento por correo', 'consent_at'],
+  ['Origen del consentimiento por correo', 'consent_source'],
+  ['Versión del consentimiento por correo', 'consent_version'],
+  ['Administradora del consentimiento por correo', 'consent_admin_id'],
+  ['WhatsApp autorizado', 'whatsapp_subscribed'],
+  ['Fecha de consentimiento por WhatsApp', 'whatsapp_consent_at'],
+  ['Origen del consentimiento por WhatsApp', 'whatsapp_consent_source'],
+  ['Versión del consentimiento por WhatsApp', 'whatsapp_consent_version'],
+  ['Administradora del consentimiento por WhatsApp', 'whatsapp_consent_admin_id'],
 ];
 
 function quote(value) {
@@ -19,7 +25,7 @@ function quote(value) {
 export function customerCsv(rows) {
   const header = columns.map(([label]) => quote(label)).join(',');
   const records = rows.map((row) => columns.map(([, key]) => {
-    const value = key === 'subscribed' ? (row.subscribed ? 'Sí' : 'No') : row[key];
+    const value = ['subscribed', 'whatsapp_subscribed'].includes(key) ? (row[key] ? 'Sí' : 'No') : row[key];
     return quote(value);
   }).join(','));
   return '\uFEFF' + [header, ...records].join('\r\n') + '\r\n';

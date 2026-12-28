@@ -8,7 +8,7 @@
   const retrySignout = document.querySelector('#retry-signout');
   const heading = document.querySelector('#section-title');
   const sections = new Map([
-    ['clientas', ['Clientas', 'Administrá los registros y las suscripciones a novedades.']],
+    ['clientas', ['Clientas', 'Administrá los registros y los permisos de contacto por correo electrónico y WhatsApp.']],
     ['inicio', ['Inicio', 'Elegí una sección para abrir su espacio de administración.']],
     ['promociones', ['Promociones', 'Gestioná las publicaciones y su vigencia.']],
     ['instagram', ['Instagram', 'Gestioná las fotos y enlaces a publicaciones de Instagram.']],

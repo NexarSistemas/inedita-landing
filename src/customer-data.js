@@ -13,3 +13,9 @@ export function customerContact(input) {
   if (phone && (!/^\+?[0-9 ().-]{7,30}$/.test(phone) || !/^\d{7,15}$/.test(phone.replace(/\D/g, '')))) return null;
   return { first_name, last_name, email, phone };
 }
+
+export function customerNeedsAuthorization(row, { email, phone, email_consent, whatsapp_consent }) {
+  const digits = (value) => (value ?? '').replace(/\D/g, '');
+  return (email_consent && (!row?.subscribed || row.email !== email.trim().toLowerCase()))
+    || (whatsapp_consent && (!row?.whatsapp_subscribed || digits(row.phone) !== digits(phone)));
+}

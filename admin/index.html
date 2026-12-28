@@ -71,6 +71,22 @@
           <form id="customer-search" role="search" method="post">
             <label for="customer-query">Buscar por nombre, apellido, teléfono o correo</label>
             <input id="customer-query" name="query" type="search" maxlength="254" autocomplete="off">
+            <div class="promotion-grid">
+              <label>Permiso por correo electrónico
+                <select name="email_filter">
+                  <option value="">Todos</option>
+                  <option value="true">Autorizado</option>
+                  <option value="false">Sin permiso activo</option>
+                </select>
+              </label>
+              <label>Permiso por WhatsApp
+                <select name="whatsapp_filter">
+                  <option value="">Todos</option>
+                  <option value="true">Autorizado</option>
+                  <option value="false">Sin permiso activo</option>
+                </select>
+              </label>
+            </div>
             <div class="promotion-actions">
               <button class="button secondary" type="submit">Buscar</button>
               <button class="button secondary" id="customer-export" type="button" disabled>Exportar resultados a CSV</button>
@@ -85,11 +101,16 @@
                 <label>Nombre <input name="first_name" required maxlength="80"></label>
                 <label>Apellido <input name="last_name" required maxlength="80"></label>
                 <label>Correo electrónico <input name="email" type="email" required maxlength="254"></label>
-                <label>Teléfono (opcional) <input name="phone" type="tel" maxlength="30"></label>
+                <label>Teléfono (requerido para WhatsApp) <input name="phone" type="tel" maxlength="30"></label>
               </div>
-              <p id="customer-editor-consent"></p>
-              <label class="visibility-option" id="customer-unsubscribe" hidden>
-                <input name="unsubscribe" type="checkbox"> Dar de baja de novedades
+              <label class="visibility-option">
+                <input name="email_consent" type="checkbox"> Autoriza novedades y promociones de INÉDITA por correo electrónico
+              </label>
+              <label class="visibility-option">
+                <input name="whatsapp_consent" type="checkbox"> Autoriza novedades y promociones de INÉDITA por WhatsApp
+              </label>
+              <label class="visibility-option" id="customer-express-authorization" hidden>
+                <input name="express_authorization" type="checkbox"> Confirmo que la clienta dio autorización expresa para los nuevos permisos y los datos de contacto ingresados
               </label>
               <div class="promotion-actions">
                 <button class="button" type="submit">Guardar clienta</button>
