@@ -12,7 +12,7 @@
     ['inicio', ['Inicio', 'Consultá el estado de la landing y accedé a las tareas frecuentes.']],
     ['promociones', ['Promociones', 'Gestioná las publicaciones y su vigencia.']],
     ['campanas', ['Campañas y comunicaciones', 'Prepará borradores de correo y comunicaciones individuales por WhatsApp.']],
-    ['instagram', ['Instagram', 'Gestioná las fotos y enlaces a publicaciones de Instagram.']],
+    ['instagram', ['Instagram', 'Gestioná las publicaciones de Instagram que aparecen en la landing.']],
     ['novedades', ['Novedades', 'Gestioná las novedades y su vigencia.']],
     ['productos', ['Productos destacados', 'Gestioná los productos que aparecen en la landing.']],
     ['portada', ['Portada', 'Gestioná las imágenes del carrusel.']],

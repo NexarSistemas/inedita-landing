@@ -430,7 +430,7 @@
           <form method="post" id="instagram-form" aria-labelledby="instagram-form-title" hidden>
             <h2 id="instagram-form-title" tabindex="-1"></h2>
             <fieldset id="instagram-fields">
-              <label for="instagram-title">Descripción breve de la foto</label>
+              <label for="instagram-title">Nombre de la publicación</label>
               <input id="instagram-title" name="title" required maxlength="160">
               <div class="promotion-grid">
                 <div>
@@ -449,12 +449,7 @@
 
               <label for="instagram-post-url">Enlace a la publicación</label>
               <input id="instagram-post-url" name="post_url" type="url" required maxlength="2048" aria-describedby="instagram-url-help">
-              <small id="instagram-url-help">Pegá el enlace directo de Instagram a una publicación o reel propio.</small>
-              <label for="instagram-image">Imagen</label>
-              <small id="instagram-image-help">JPG, PNG o WebP, hasta 5 MiB. Al guardar, la imagen se vuelve pública desde su carga, incluso si la publicación queda en borrador. La foto se recorta en formato cuadrado en la galería.</small>
-              <input id="instagram-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="instagram-image-help instagram-image-error">
-              <p class="error" id="instagram-image-error" role="alert"></p>
-              <img id="instagram-preview" class="promotion-preview" alt="">
+              <small id="instagram-url-help">Pegá el enlace directo a una foto o carrusel público de Instagram (/p/). Los Reels no se muestran en la galería.</small>
               <div class="promotion-actions">
                 <button class="button" type="submit">Guardar publicación</button>
                 <button class="button secondary" id="cancel-instagram" type="button">Cancelar</button>
