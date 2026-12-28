@@ -50,7 +50,11 @@ export function mountCampaigns(client, showNotice) {
   const clearImage = find('clear-image');
   const contact = find('contact');
   const search = find('search');
-  const customer = find('customer');
+  const results = find('results');
+  const lookup = find('lookup');
+  const picked = find('picked');
+  const submitSearch = find('search-submit');
+  let matches = [];
   const consent = find('consent');
   const waActions = find('wa-actions');
   const copy = find('copy');
@@ -143,6 +147,9 @@ export function mountCampaigns(client, showNotice) {
         : 'WhatsApp sin autorización vigente.');
     }
     consent.textContent = messages.join(' ');
+    picked.hidden = !selected;
+    lookup.hidden = Boolean(selected);
+    if (selected) find('picked-details').replaceChildren(customerDetails(selected));
     updateActions();
   }
 
@@ -170,8 +177,9 @@ export function mountCampaigns(client, showNotice) {
     selected = undefined;
     preparing = false;
     search.reset();
-    search.querySelector('button').disabled = false;
-    customer.replaceChildren(option('Elegí una clienta'));
+    submitSearch.disabled = false;
+    matches = [];
+    results.replaceChildren();
     consent.textContent = '';
   }
 
@@ -296,7 +304,13 @@ export function mountCampaigns(client, showNotice) {
     fields.image_alt.value = '';
     renderPreview();
   });
-  form.addEventListener('input', renderPreview);
+  form.addEventListener('input', (event) => {
+    if (event.target === fields.email_enabled || event.target === fields.whatsapp_enabled) {
+      if (selected && !eligible(selected)) selected = undefined;
+      renderMatches();
+    }
+    renderPreview();
+  });
 
   fields.image.addEventListener('change', async () => {
     const candidate = fields.image.files[0];
@@ -379,44 +393,87 @@ export function mountCampaigns(client, showNotice) {
   prev.addEventListener('click', () => { page -= 1; void load(); });
   next.addEventListener('click', () => { page += 1; void load(); });
 
+  function eligible(row) {
+    return row && ((fields.email_enabled.checked && row.subscribed) ||
+      (fields.whatsapp_enabled.checked && whatsappNumber(row)));
+  }
+
+  function customerDetails(row) {
+    const details = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = row.first_name + ' ' + row.last_name;
+    const destinations = document.createElement('div');
+    destinations.textContent = [row.email, row.phone].filter(Boolean).join(' · ');
+    const badges = document.createElement('div');
+    badges.className = 'campaign-badges';
+    for (const [channel, allowed] of [['Correo', row.subscribed], ['WhatsApp', row.whatsapp_subscribed]]) {
+      const badge = document.createElement('small');
+      badge.className = allowed ? 'campaign-granted' : '';
+      badge.textContent = channel + (allowed ? ' autorizado' : ' sin permiso');
+      badges.append(badge);
+    }
+    details.append(name, destinations, badges);
+    return details;
+  }
+
+  function renderMatches() {
+    results.replaceChildren(...matches.map((row) => {
+      const item = document.createElement('li');
+      item.className = 'campaign-recipient';
+      const select = button('Seleccionar', () => void choose(row));
+      select.setAttribute('aria-label', 'Seleccionar a ' + row.first_name + ' ' + row.last_name);
+      select.disabled = !eligible(row);
+      item.append(customerDetails(row), select);
+      return item;
+    }));
+  }
+
+  async function choose(row) {
+    const request = ++selectionVersion;
+    consent.textContent = 'Verificando permisos…';
+    try {
+      const current = await repository.customer(row.id);
+      if (request !== selectionVersion) return;
+      const verified = current && { ...row, ...current };
+      if (!eligible(verified)) {
+        consent.textContent = 'La clienta ya no tiene autorización utilizable para los canales elegidos.';
+        return;
+      }
+      selected = verified;
+      renderConsent();
+      find('change').focus();
+    } catch {
+      if (request === selectionVersion) consent.textContent = 'No pudimos comprobar el permiso. Volvé a seleccionar la clienta.';
+    }
+  }
+
+  find('change').addEventListener('click', () => {
+    ++selectionVersion;
+    selected = undefined;
+    renderConsent();
+    search.elements.term.focus();
+  });
+
   search.addEventListener('submit', async (event) => {
     event.preventDefault();
     const term = search.elements.term.value.trim();
     if (!term) return;
     const request = ++selectionVersion;
-    const submit = search.querySelector('button');
-    submit.disabled = true;
-    customer.replaceChildren(option('Buscando…'));
-    selected = undefined;
-    renderConsent();
+    submitSearch.disabled = true;
+    matches = [];
+    renderMatches();
+    consent.textContent = 'Buscando…';
     try {
       const rows = await repository.searchCustomers(term);
       if (request !== selectionVersion) return;
-      customer.replaceChildren(option(rows.length ? 'Elegí una clienta' : 'Sin resultados'),
-        ...rows.map((row) => option(row.first_name + ' ' + row.last_name, row.id)));
-      if (rows.length === 25) consent.textContent = 'Hasta 25 resultados. Acotá la búsqueda si hace falta.';
+      matches = rows;
+      renderMatches();
+      consent.textContent = !rows.length ? 'Sin resultados.' :
+        rows.length === 25 ? 'Hasta 25 resultados. Acotá la búsqueda si hace falta.' : '';
     } catch {
-      if (request === selectionVersion) customer.replaceChildren(option('No se pudo buscar. Reintentá.'));
+      if (request === selectionVersion) consent.textContent = 'No se pudo buscar. Reintentá.';
     } finally {
-      if (request === selectionVersion) submit.disabled = false;
-    }
-  });
-
-  customer.addEventListener('change', async () => {
-    const id = customer.value;
-    const request = ++selectionVersion;
-    selected = undefined;
-    renderConsent();
-    if (!id) return;
-    consent.textContent = 'Verificando permisos…';
-    try {
-      const row = await repository.customer(id);
-      if (request !== selectionVersion) return;
-      selected = row;
-      renderConsent();
-      if (!row) consent.textContent = 'La clienta ya no está disponible.';
-    } catch {
-      if (request === selectionVersion) consent.textContent = 'No pudimos comprobar el permiso. Volvé a seleccionar la clienta.';
+      if (request === selectionVersion) submitSearch.disabled = false;
     }
   });
 
@@ -443,12 +500,14 @@ export function mountCampaigns(client, showNotice) {
     try {
       const current = await repository.customer(before.id);
       if (!active()) return;
-      selected = current;
-      renderConsent();
       if (!sameWhatsAppDestination(before, current)) {
-        consent.textContent = 'El permiso o el teléfono cambió. Volvé a seleccionar la clienta antes de continuar.';
+        matches = current
+          ? matches.map((row) => row.id === current.id ? { ...row, ...current } : row)
+          : matches.filter((row) => row.id !== before.id);
         selected = undefined;
-        customer.value = '';
+        renderMatches();
+        renderConsent();
+        consent.textContent = 'El permiso o el teléfono cambió. Volvé a seleccionar la clienta antes de continuar.';
         return;
       }
       if (action === open) {

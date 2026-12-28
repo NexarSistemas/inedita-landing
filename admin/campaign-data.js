@@ -99,7 +99,7 @@ export function campaignRepository(client) {
       const literal = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const digits = /^\+?[0-9 ().-]+$/u.test(term) ? term.replace(/\D/g, '') : '';
       const pattern = digits ? literal + '|\n[0-9]*' + digits + '[0-9]*$' : literal;
-      return read(client.from('landing_customers').select('id,first_name,last_name')
+      return read(client.from('landing_customers').select('id,first_name,last_name,email,phone,subscribed,whatsapp_subscribed')
         .filter('search_text', 'imatch', pattern).order('first_name').order('last_name').order('id').limit(25));
     },
     customer(id) {
