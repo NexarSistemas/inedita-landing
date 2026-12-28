@@ -398,7 +398,7 @@ de Instagram sin parámetros de seguimiento. No se consulta la API de Instagram 
 verifica la existencia o titularidad de la publicación: el administrador debe copiar
 el enlace original correspondiente a la foto.
 
-La migración incremental `20261225131440_landing_instagram.sql` agrega la tabla y
+La migración incremental `20261225132232_landing_instagram.sql` agrega la tabla y
 las políticas, sin cambiar el bucket `landing-images`. Las imágenes se guardan bajo
 `instagram/`, con nombres únicos y sin sobrescritura. Como el bucket es público,
 una imagen cargada puede consultarse por su URL incluso en borrador o después de

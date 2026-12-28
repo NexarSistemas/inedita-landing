@@ -36,11 +36,10 @@ la fase de comunicaciones.
 
 ## Validación previa a publicar
 
-Probar [la migración](../supabase/migrations/20261227165427_landing_clientas.sql)
+Probar [la migración](../supabase/migrations/20261228005114_landing_clientas.sql)
 y [la suite SQL](../supabase/tests/landing_clientas.sql) con una base descartable
 que incluya las migraciones anteriores. Verificar además los dos formularios
 contra la Data API de prueba y revisar el aviso de privacidad y la retención.
 
-El historial de Instagram figura como `20261225132232` en el proyecto y
-`20261225131440` en Git. Comparar el SQL aplicado y reconciliar ese historial
-antes de ejecutar migraciones en el proyecto.
+Las migraciones de Instagram y Clientas usan los identificadores registrados
+en el proyecto de INÉDITA.
