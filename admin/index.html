@@ -53,6 +53,7 @@
       <nav class="card menu" aria-label="Secciones del administrador">
         <a href="#inicio">Inicio</a>
         <a href="#promociones">Promociones</a>
+        <a href="#clientas">Clientas</a>
         <a href="#novedades">Novedades</a>
         <a href="#instagram">Instagram</a>
         <a href="#productos">Productos</a>
@@ -64,6 +65,46 @@
       <section class="card section" aria-labelledby="section-title">
         <h1 id="section-title" tabindex="-1"></h1>
         <p id="section-detail"></p>
+        <div id="customers" hidden>
+          <p id="customers-status" role="status" hidden></p>
+          <p class="error" id="customers-error" role="alert" hidden></p>
+          <form id="customer-search" role="search" method="post">
+            <label for="customer-query">Buscar por nombre, apellido, teléfono o correo</label>
+            <input id="customer-query" name="query" type="search" maxlength="254" autocomplete="off">
+            <div class="promotion-actions">
+              <button class="button secondary" type="submit">Buscar</button>
+              <button class="button secondary" id="customer-export" type="button" disabled>Exportar resultados a CSV</button>
+              <button class="button" id="customer-new" type="button">Nueva clienta</button>
+            </div>
+          </form>
+
+          <form id="customer-editor" method="post" aria-labelledby="customer-editor-title" hidden>
+            <h2 id="customer-editor-title" tabindex="-1"></h2>
+            <fieldset id="customer-fields">
+              <div class="promotion-grid">
+                <label>Nombre <input name="first_name" required maxlength="80"></label>
+                <label>Apellido <input name="last_name" required maxlength="80"></label>
+                <label>Correo electrónico <input name="email" type="email" required maxlength="254"></label>
+                <label>Teléfono (opcional) <input name="phone" type="tel" maxlength="30"></label>
+              </div>
+              <p id="customer-editor-consent"></p>
+              <label class="visibility-option" id="customer-unsubscribe" hidden>
+                <input name="unsubscribe" type="checkbox"> Dar de baja de novedades
+              </label>
+              <div class="promotion-actions">
+                <button class="button" type="submit">Guardar clienta</button>
+                <button class="button secondary" id="customer-cancel" type="button">Cancelar</button>
+              </div>
+              <p class="error" id="customer-editor-error" role="alert" hidden></p>
+            </fieldset>
+          </form>
+
+          <ul class="promotion-list" id="customer-list" aria-label="Clientas"></ul>
+          <div class="promotion-actions" id="customer-pages" aria-label="Páginas de clientas" hidden>
+            <button class="button secondary" id="customer-prev" type="button">Anterior</button>
+            <button class="button secondary" id="customer-next" type="button">Siguiente</button>
+          </div>
+        </div>
         <div id="promotions" hidden>
           <p id="promotions-status" role="status"></p>
           <p class="error" id="promotions-error" role="alert"></p>

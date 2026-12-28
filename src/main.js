@@ -40,3 +40,9 @@ dialog.addEventListener('click', (event) => {
 
 // La navegación y los textos originales están disponibles mientras carga el contenido.
 import('./landing-content.js').then(({ loadLandingContent }) => loadLandingContent()).catch(() => {});
+
+import('./customer-signup.js')
+  .then(({ mountCustomerSignup }) => mountCustomerSignup())
+  .catch(() => {
+    document.querySelector('#customer-signup-status').textContent = 'El registro no está disponible en este momento.';
+  });

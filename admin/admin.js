@@ -8,6 +8,7 @@
   const retrySignout = document.querySelector('#retry-signout');
   const heading = document.querySelector('#section-title');
   const sections = new Map([
+    ['clientas', ['Clientas', 'Administrá los registros y las suscripciones a novedades.']],
     ['inicio', ['Inicio', 'Elegí una sección para abrir su espacio de administración.']],
     ['promociones', ['Promociones', 'Gestioná las publicaciones y su vigencia.']],
     ['instagram', ['Instagram', 'Gestioná las fotos y enlaces a publicaciones de Instagram.']],
@@ -170,11 +171,13 @@
           detectSessionInUrl: false,
         },
       });
-      const [{ mountPromotions, mountProducts, mountNews, mountInstagram }, { mountContent }, { mountHero }] = await Promise.all([
+      const [{ mountPromotions, mountProducts, mountNews, mountInstagram }, { mountContent }, { mountHero }, { mountCustomers }] = await Promise.all([
         import('./admin-promotions.js'),
         import('./admin-content.js'),
         import('./admin-hero.js'),
+        import('./admin-customers.js'),
       ]);
+      modules.set('clientas', mountCustomers(client, showNotice));
       modules.set('promociones', mountPromotions(client, showNotice));
       modules.set('instagram', mountInstagram(client, showNotice));
       modules.set('novedades', mountNews(client, showNotice));

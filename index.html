@@ -121,12 +121,37 @@
       </div>
       <div class="instagram-track" role="group" aria-label="Publicaciones de Instagram" tabindex="0"></div>
     </section>
+    <section class="shell customer-signup" id="registro" aria-labelledby="titulo-registro">
+      <div>
+        <h2 id="titulo-registro">Registrate en INÉDITA</h2>
+        <p>Guardaremos tus datos para gestionar tu registro. Para corregirlos o pedir su eliminación, contactanos por <a href="https://www.instagram.com/ineditasanjuan/" target="_blank" rel="noopener noreferrer">Instagram</a>.</p>
+      </div>
+      <form id="customer-signup-form" method="post" hidden>
+        <fieldset disabled>
+          <div class="signup-fields">
+            <label>Nombre <input name="first_name" autocomplete="given-name" maxlength="80" required></label>
+            <label>Apellido <input name="last_name" autocomplete="family-name" maxlength="80" required></label>
+            <label>Correo electrónico <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+            <label>Teléfono (opcional) <input name="phone" type="tel" autocomplete="tel" maxlength="30"></label>
+          </div>
+          <label class="signup-consent">
+            <input name="subscribed" type="checkbox">
+            <span>Acepto recibir novedades y promociones de INÉDITA por correo electrónico.</span>
+          </label>
+          <button class="cta" type="submit">Registrarme</button>
+        </fieldset>
+      </form>
+      <p id="customer-signup-status" role="status"></p>
+      <p id="customer-signup-error" role="alert" hidden></p>
+      <noscript><p>Activá JavaScript para registrarte.</p></noscript>
+    </section>
   </main>
 
   <footer class="foot">
     <div class="shell">
       <a href="https://www.instagram.com/ineditasanjuan/" target="_blank" rel="noopener noreferrer">@ineditasanjuan</a>
       <a href="#canales" data-channel="whatsapp">WhatsApp</a>
+      <a href="#registro">Registro</a>
       <span>Fotos de @ineditasanjuan</span>
       <a href="https://nexarsistemas.com.ar/" target="_blank" rel="noopener noreferrer">Diseñado y desarrollado por Nexar Sistemas</a>
     </div>
