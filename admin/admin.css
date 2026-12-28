@@ -61,8 +61,8 @@ form .button { margin-top: .65rem; }
 
 :is(#promotions, #products, #site-content, #hero-content) h2 { margin: 0 0 .65rem; font: 400 1.45rem/1.2 var(--serif); }
 :is(#promotions, #products, #site-content, #hero-content) form { max-width: 44rem; }
-:is(#promotions, #products, #site-content, #hero-content) label > :is(input, select) { display: block; margin-top: .3rem; }
-:is(#promotions, #products, #site-content, #hero-content) :is(textarea, select) {
+:is(#promotions, #products, #site-content, #hero-content, #customers) label > :is(input, select) { display: block; margin-top: .3rem; }
+:is(#promotions, #products, #site-content, #hero-content, #customers) :is(textarea, select) {
   width: 100%;
   min-height: 44px;
   padding: .55rem .7rem;

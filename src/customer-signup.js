@@ -12,6 +12,11 @@ export function mountCustomerSignup() {
     error.hidden = !message;
   };
 
+  const { email_consent, whatsapp_consent, phone } = form.elements;
+  whatsapp_consent.addEventListener('change', () => {
+    phone.required = whatsapp_consent.checked;
+  });
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (fields.disabled || form.hidden) return;
@@ -21,7 +26,16 @@ export function mountCustomerSignup() {
       return;
     }
 
-    const payload = { ...contact, commercial_consent: form.elements.subscribed.checked };
+    if (whatsapp_consent.checked && !contact.phone) {
+      showError('Ingresá un teléfono válido para autorizar WhatsApp.');
+      return;
+    }
+
+    const payload = {
+      ...contact,
+      email_consent: email_consent.checked,
+      whatsapp_consent: whatsapp_consent.checked,
+    };
     fields.disabled = true;
     showError();
     status.textContent = 'Enviando registro…';

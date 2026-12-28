@@ -1,9 +1,14 @@
-import { customerContact } from '../src/customer-data.js';
+import { customerContact, customerNeedsAuthorization } from '../src/customer-data.js';
 import { customerCsv } from './customer-csv.js';
 
 const table = 'landing_customers';
 const pageSize = 25;
-const columns = 'id,first_name,last_name,email,phone,created_at,updated_at,subscribed,consent_at,consent_source,consent_version';
+const columns = [
+  'id', 'first_name', 'last_name', 'email', 'phone', 'created_at', 'updated_at',
+  'subscribed', 'consent_at', 'consent_source', 'consent_version', 'consent_admin_id',
+  'whatsapp_subscribed', 'whatsapp_consent_at', 'whatsapp_consent_source',
+  'whatsapp_consent_version', 'whatsapp_consent_admin_id',
+].join(',');
 const formatDate = new Intl.DateTimeFormat('es-AR', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Argentina/San_Juan',
 });
@@ -18,6 +23,14 @@ export function mountCustomers(client, showNotice) {
   const editor = find('#customer-editor');
   const fields = find('#customer-fields');
   const editorError = find('#customer-editor-error');
+  const authorization = find('#customer-express-authorization');
+  const { email, phone, email_consent, whatsapp_consent, express_authorization } = editor.elements;
+  const choices = () => ({
+    email: email.value,
+    phone: phone.value,
+    email_consent: email_consent.checked,
+    whatsapp_consent: whatsapp_consent.checked,
+  });
   const list = find('#customer-list');
   const pages = find('#customer-pages');
   const previous = find('#customer-prev');
@@ -27,11 +40,13 @@ export function mountCustomers(client, showNotice) {
   let busy = false;
   let exporting = false;
   let editing;
-  let query = '';
+  let filters = {};
   let page = 0;
 
-  function results(term) {
+  function results({ term, emailFilter, whatsappFilter }) {
     const request = client.from(table).select(columns);
+    if (emailFilter) request.eq('subscribed', emailFilter);
+    if (whatsappFilter) request.eq('whatsapp_subscribed', whatsappFilter);
     if (!term) return request;
     const literal = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const digits = /^\+?[0-9 ().-]+$/.test(term) ? term.replace(/\D/g, '') : '';
@@ -54,7 +69,7 @@ export function mountCustomers(client, showNotice) {
     busy = exporting = false;
     fields.disabled = false;
     search.reset();
-    query = '';
+    filters = {};
     page = 0;
     list.replaceChildren();
     pages.hidden = true;
@@ -73,10 +88,9 @@ export function mountCustomers(client, showNotice) {
     for (const name of ['first_name', 'last_name', 'email', 'phone']) {
       editor.elements[name].value = row?.[name] ?? '';
     }
-    find('#customer-unsubscribe').hidden = !row?.subscribed;
-    find('#customer-editor-consent').textContent = row?.subscribed
-      ? 'Cambiar el correo da de baja la suscripción de la dirección anterior.'
-      : 'La suscripción se registra en el formulario de la landing.';
+    email_consent.checked = Boolean(row?.subscribed);
+    whatsapp_consent.checked = Boolean(row?.whatsapp_subscribed);
+    syncConsentFields();
     editor.hidden = false;
     title.focus();
   }
@@ -89,8 +103,7 @@ export function mountCustomers(client, showNotice) {
     const contact = document.createElement('p');
     contact.textContent = [row.email, row.phone].filter(Boolean).join(' · ');
     const info = document.createElement('p');
-    info.textContent = 'Alta: ' + formatDate.format(new Date(row.created_at))
-      + ' · ' + (row.subscribed ? 'Suscripta a novedades' : 'Sin suscripción activa');
+    info.textContent = 'Alta: ' + formatDate.format(new Date(row.created_at));
     const actions = document.createElement('div');
     actions.className = 'promotion-actions';
     for (const [label, handler] of [['Editar', () => openEditor(row)], ['Eliminar', () => void remove(row)]]) {
@@ -103,10 +116,17 @@ export function mountCustomers(client, showNotice) {
       actions.append(button);
     }
     item.append(name, contact, info);
-    if (row.consent_at) {
+    for (const [label, active, at, source, version] of [
+      ['Correo electrónico', row.subscribed, row.consent_at, row.consent_source, row.consent_version],
+      ['WhatsApp', row.whatsapp_subscribed, row.whatsapp_consent_at,
+        row.whatsapp_consent_source, row.whatsapp_consent_version],
+    ]) {
       const consent = document.createElement('p');
-      consent.textContent = 'Consentimiento registrado: ' + formatDate.format(new Date(row.consent_at))
-        + ' · ' + (row.consent_source === 'landing' ? 'Formulario de la landing' : row.consent_source);
+      consent.textContent = label + ' · ' + (active ? 'Autorizado' : 'Sin permiso activo');
+      if (at) {
+        consent.textContent += ' · Última autorización: ' + formatDate.format(new Date(at))
+          + ' · ' + (source === 'landing' ? 'Landing' : 'Panel') + ' · ' + version;
+      }
       item.append(consent);
     }
     item.append(actions);
@@ -124,7 +144,7 @@ export function mountCustomers(client, showNotice) {
     showNotice(status, 'Cargando clientas…');
     try {
       const start = page * pageSize;
-      const { data, error: failure } = await results(query)
+      const { data, error: failure } = await results(filters)
         .order('created_at', { ascending: false }).order('id')
         .range(start, start + pageSize)
         .abortSignal(AbortSignal.any([request.signal, AbortSignal.timeout(12000)]));
@@ -147,6 +167,18 @@ export function mountCustomers(client, showNotice) {
     }
   }
 
+  function syncConsentFields() {
+    phone.required = whatsapp_consent.checked;
+    const needsAuthorization = customerNeedsAuthorization(editing, choices());
+    authorization.hidden = !needsAuthorization;
+    express_authorization.required = needsAuthorization;
+    express_authorization.checked = false;
+  }
+
+  for (const field of [email, phone, email_consent, whatsapp_consent]) {
+    field.addEventListener('input', syncConsentFields);
+  }
+
   editor.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (busy) return;
@@ -155,17 +187,31 @@ export function mountCustomers(client, showNotice) {
       showNotice(editorError, 'Revisá el nombre, el correo y el formato del teléfono.');
       return;
     }
-    const row = editing;
+    const preferences = choices();
+    if (preferences.whatsapp_consent && !contact.phone) {
+      showNotice(editorError, 'Ingresá un teléfono válido para autorizar WhatsApp.');
+      return;
+    }
+    if (customerNeedsAuthorization(editing, preferences) && !express_authorization.checked) {
+      showNotice(editorError, 'Confirmá que la clienta dio autorización expresa.');
+      return;
+    }
     const current = revision;
-    const payload = { ...contact };
-    if (row?.subscribed && editor.elements.unsubscribe.checked) payload.subscribed = false;
+    const payload = {
+      p_id: editing?.id ?? null,
+      p_updated_at: editing?.updated_at ?? null,
+      p_first_name: contact.first_name,
+      p_last_name: contact.last_name,
+      p_email: contact.email,
+      p_phone: contact.phone,
+      p_email_consent: preferences.email_consent,
+      p_whatsapp_consent: preferences.whatsapp_consent,
+      p_express_authorization: express_authorization.checked,
+    };
     busy = fields.disabled = true;
     showNotice(editorError);
     try {
-      const change = row
-        ? client.from(table).update(payload).eq('id', row.id).eq('updated_at', row.updated_at)
-        : client.from(table).insert(payload);
-      const { data, error: failure } = await change.select('id').maybeSingle()
+      const { data, error: failure } = await client.rpc('landing_save_customer', payload)
         .abortSignal(AbortSignal.timeout(12000));
       if (current !== revision) return;
       if (failure) throw failure;
@@ -210,14 +256,14 @@ export function mountCustomers(client, showNotice) {
 
   exportButton.addEventListener('click', async () => {
     const current = revision;
-    const term = query;
+    const exportFilters = filters;
     const rows = [];
     let lastId;
     exporting = exportButton.disabled = true;
     showNotice(error);
     try {
       while (current === revision) {
-        let batch = results(term).order('id').limit(250);
+        let batch = results(exportFilters).order('id').limit(250);
         if (lastId) batch = batch.gt('id', lastId);
         const { data, error: failure } = await batch.abortSignal(AbortSignal.timeout(12000));
         if (current !== revision) return;
@@ -245,7 +291,11 @@ export function mountCustomers(client, showNotice) {
 
   search.addEventListener('submit', (event) => {
     event.preventDefault();
-    query = search.elements.query.value.trim();
+    filters = {
+      term: search.elements.query.value.trim(),
+      emailFilter: search.elements.email_filter.value,
+      whatsappFilter: search.elements.whatsapp_filter.value,
+    };
     page = 0;
     void load();
   });
