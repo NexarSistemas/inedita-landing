@@ -54,6 +54,11 @@ form .button { margin-top: .65rem; }
 .menu .button { margin-inline-start: auto; }
 .section { padding: clamp(1.25rem, 5vw, 2.5rem); min-height: 11rem; }
 
+@media (min-width: 72rem) {
+  .menu { column-gap: .2rem; }
+  .menu a { padding-inline: .325rem; }
+}
+
 @media (max-width: 38rem) {
   .menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .menu .button { grid-column: 1 / -1; margin-inline-start: 0; }
@@ -113,7 +118,67 @@ form .button { margin-top: .65rem; }
 #customer-editor .promotion-grid input { display: block; margin-top: .3rem; }
 #customer-editor .visibility-option { margin-block: .4rem; }
 
+#campaigns :is(select, textarea) {
+  width: 100%;
+  min-height: 44px;
+  padding: .55rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+#campaigns label > :is(select, textarea, input:not([type="checkbox"])) {
+  display: block;
+  margin-top: .3rem;
+}
+#campaigns textarea { resize: vertical; }
+#campaigns small { color: var(--muted); }
+.campaign-toolbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+  margin-block: 1.25rem;
+}
+.campaign-toolbar label { flex: 0 1 14rem; }
+.campaign-tabs {
+  display: flex;
+  gap: .35rem;
+  border-bottom: 1px solid var(--line);
+}
+.campaign-tabs button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding: .45rem clamp(.45rem, 2vw, 1rem);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: .5rem .5rem 0 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.campaign-tabs button:hover, .campaign-tabs button[aria-selected="true"] { background: var(--linen); }
+.campaign-tabs button[aria-selected="true"] { border-bottom-color: var(--cocoa); color: var(--cocoa); font-weight: 650; }
+.campaign-count { padding: 0 .4rem; border-radius: 1rem; background: #fffdf9; font-size: .85em; }
+.campaign-count:empty { display: none; }
+.campaign-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .65rem 1rem; }
+.campaign-summary { display: flex; align-items: start; gap: .75rem; min-width: 0; flex: 1 1 20rem; }
+.campaign-summary h3 { margin: 0; font: 400 1.25rem/1.25 var(--serif); }
+.campaign-summary p { margin: .3rem 0 0; font-size: .85rem; }
+.campaign-summary .entry-thumbnail { flex: none; width: 56px; height: 56px; }
+.campaign-row-actions { margin: 0; }
+.campaign-row-actions .button { padding-inline: .7rem; font-size: .875rem; }
+#campaign-empty { padding-block: .5rem; }
 #campaign-form > section, #campaign-contact { margin-block-start: 1.25rem; }
+.campaign-group > small { margin-top: -.3rem; }
+.campaign-group .promotion-grid small { display: block; margin-top: .3rem; }
+#campaign-form input[type="file"] { min-width: 0; }
 .campaign-message { overflow-wrap: anywhere; }
 .campaign-message p { white-space: pre-wrap; }
 .campaign-message .button { display: inline-block; }
@@ -152,3 +217,9 @@ form .button { margin-top: .65rem; }
 .campaign-badges { margin-top: .2rem; }
 .campaign-badges small { padding: .1rem .35rem; border-radius: .35rem; background: #f2efec; }
 .campaign-badges .campaign-granted { background: #ebece0; color: #354126; }
+
+@media (max-width: 38rem) {
+  .campaign-toolbar label { flex: 1 1 100%; }
+  .campaign-tabs button { flex: 1 1 auto; }
+  .campaign-row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+}
