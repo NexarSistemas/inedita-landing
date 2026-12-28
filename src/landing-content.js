@@ -208,8 +208,8 @@ export async function loadLandingContent() {
         }),
       watchPromotions(client, (rows) => renderPromotions(rows, images), signal),
       watchPublicEntries(client, (rows) => renderNews(rows, images), signal, 'landing_public_news', 'news'),
-      publicRows(client, 'landing_instagram_posts', 'id,title,post_url,image_path,status', signal, true, false)
-        .then((rows) => renderInstagramGallery(rows, images)),
+      publicRows(client, 'landing_instagram_posts', 'id,title,post_url,status', signal, true, false)
+        .then((rows) => renderInstagramGallery(rows)),
       publicRows(client, 'landing_featured_products',
         'id,title,category,tiendanube_url,image_path,status,is_active', signal, true)
         .then((rows) => renderProducts(rows, images)),

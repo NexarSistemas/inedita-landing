@@ -40,9 +40,14 @@ do $$
 declare entry_id uuid;
 begin
  if (select count(*) from public.landing_instagram_posts) <> 3 then raise exception 'Admin no ve borradores'; end if;
- insert into public.landing_instagram_posts(title,post_url,image_path)
-   values('Nueva','https://www.instagram.com/p/test/','instagram/00000000-0000-4000-a000-000000000154.webp')
+ if not exists (select 1 from public.landing_instagram_posts
+    where title='Primera' and image_path='instagram/00000000-0000-4000-a000-000000000151.webp')
+    then raise exception 'La publicación anterior perdió su ruta de imagen'; end if;
+ insert into public.landing_instagram_posts(title,post_url)
+   values('Nueva','https://www.instagram.com/p/test/')
    returning id into entry_id;
+ if not exists (select 1 from public.landing_instagram_posts where id=entry_id and image_path is null)
+    then raise exception 'No se guardó la publicación sin imagen'; end if;
  update public.landing_instagram_posts set status='published' where id=entry_id;
  if not found then raise exception 'Admin no pudo publicar'; end if;
  update public.landing_instagram_posts set status='paused' where id=entry_id;

@@ -89,6 +89,7 @@ function mountEntries(client, showNotice, section) {
   }
 
   function updatePreview() {
+    if (!preview) return;
     saveButton.disabled = validatingImage;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = file ? URL.createObjectURL(file) : undefined;
@@ -114,8 +115,8 @@ function mountEntries(client, showNotice, section) {
     previous = null;
     operation = undefined;
     form.reset();
-    fields.image.setCustomValidity('');
-    showNotice(imageError);
+    fields.image?.setCustomValidity('');
+    if (imageError) showNotice(imageError);
     lockPendingInputs();
     form.hidden = true;
     actions.hidden = false;
@@ -371,7 +372,7 @@ function mountEntries(client, showNotice, section) {
     if (current === revision && !root.hidden) createButton.focus();
   }
 
-  fields.image.addEventListener('change', async () => {
+  fields.image?.addEventListener('change', async () => {
     const currentImage = ++imageRevision;
     const candidate = fields.image.files[0];
     file = null;
@@ -414,7 +415,7 @@ function mountEntries(client, showNotice, section) {
   if (!simple) {
     fields.image_alt.addEventListener('input', () => { preview.alt = fields.image_alt.value; });
   }
-  preview.addEventListener('error', () => {
+  preview?.addEventListener('error', () => {
     if (!preview.hidden) showNotice(imageError, 'No pudimos mostrar la vista previa de la imagen.');
   });
   createButton.addEventListener('click', () => openEditor(null, createButton));
