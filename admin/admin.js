@@ -11,6 +11,7 @@
     ['clientas', ['Clientas', 'Administrá los registros y los permisos de contacto por correo electrónico y WhatsApp.']],
     ['inicio', ['Inicio', 'Elegí una sección para abrir su espacio de administración.']],
     ['promociones', ['Promociones', 'Gestioná las publicaciones y su vigencia.']],
+    ['campanas', ['Campañas y comunicaciones', 'Prepará borradores de correo y comunicaciones individuales por WhatsApp.']],
     ['instagram', ['Instagram', 'Gestioná las fotos y enlaces a publicaciones de Instagram.']],
     ['novedades', ['Novedades', 'Gestioná las novedades y su vigencia.']],
     ['productos', ['Productos destacados', 'Gestioná los productos que aparecen en la landing.']],
@@ -171,12 +172,14 @@
           detectSessionInUrl: false,
         },
       });
-      const [{ mountPromotions, mountProducts, mountNews, mountInstagram }, { mountContent }, { mountHero }, { mountCustomers }] = await Promise.all([
+      const [{ mountPromotions, mountProducts, mountNews, mountInstagram }, { mountContent }, { mountHero }, { mountCustomers }, { mountCampaigns }] = await Promise.all([
         import('./admin-promotions.js'),
         import('./admin-content.js'),
         import('./admin-hero.js'),
         import('./admin-customers.js'),
+        import('./admin-campaigns.js'),
       ]);
+      modules.set('campanas', mountCampaigns(client, showNotice));
       modules.set('clientas', mountCustomers(client, showNotice));
       modules.set('promociones', mountPromotions(client, showNotice));
       modules.set('instagram', mountInstagram(client, showNotice));

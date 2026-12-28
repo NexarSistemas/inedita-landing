@@ -52,6 +52,7 @@
     <div class="panel" id="panel" hidden>
       <nav class="card menu" aria-label="Secciones del administrador">
         <a href="#inicio">Inicio</a>
+        <a href="#campanas">Campañas y comunicaciones</a>
         <a href="#promociones">Promociones</a>
         <a href="#clientas">Clientas</a>
         <a href="#novedades">Novedades</a>
@@ -125,6 +126,91 @@
             <button class="button secondary" id="customer-prev" type="button">Anterior</button>
             <button class="button secondary" id="customer-next" type="button">Siguiente</button>
           </div>
+        </div>
+        <div id="campaigns" hidden>
+          <p id="campaign-status" role="status" hidden></p>
+          <p id="campaign-error" class="error" role="alert" hidden></p>
+          <div id="campaign-browser">
+            <div class="promotion-actions">
+              <button class="button" id="campaign-new" type="button">Nueva campaña</button>
+              <label>Listado
+                <select id="campaign-list-status">
+                  <option value="draft">Borradores</option>
+                  <option value="archived">Historial</option>
+                </select>
+              </label>
+            </div>
+            <ul id="campaign-list" class="promotion-list" aria-label="Campañas"></ul>
+            <div id="campaign-pages" class="promotion-actions" hidden>
+              <button class="button secondary" id="campaign-prev" type="button">Anterior</button>
+              <button class="button secondary" id="campaign-next" type="button">Siguiente</button>
+            </div>
+          </div>
+          <form id="campaign-form" method="post" aria-labelledby="campaign-editor-title" hidden>
+            <h2 id="campaign-editor-title" tabindex="-1"></h2>
+            <fieldset id="campaign-fields">
+              <label for="campaign-promotion">Promoción de origen (opcional)</label>
+              <div class="promotion-actions">
+                <select id="campaign-promotion"><option value="">Elegí una promoción</option></select>
+                <button class="button secondary" id="campaign-import" type="button" disabled>Usar título, descripción e imagen</button>
+              </div>
+              <label>Título <input name="title" maxlength="160" required></label>
+              <label>Descripción <textarea name="description" maxlength="2000" rows="2"></textarea></label>
+              <label>Texto <textarea name="body" maxlength="4000" rows="5"></textarea></label>
+              <label>Enlace <input name="link_url" type="url" maxlength="2048" placeholder="https://"></label>
+              <label>Cupón <input name="coupon" maxlength="80"></label>
+              <div class="promotion-grid">
+                <label>Texto del botón <input name="cta_label" maxlength="80"></label>
+                <label>Enlace del botón <input name="cta_url" type="url" maxlength="2048" placeholder="https://"></label>
+              </div>
+              <label>Imagen
+                <input name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="campaign-image-help">
+              </label>
+              <small id="campaign-image-help">JPG, PNG o WebP, hasta 5 MiB. La imagen es pública desde su carga, incluso en borradores.</small>
+              <button class="button secondary" id="campaign-clear-image" type="button" hidden>Quitar imagen</button>
+              <label>Texto alternativo <input name="image_alt" maxlength="250"></label>
+              <label class="visibility-option"><input name="email_enabled" type="checkbox" checked> Correo electrónico</label>
+              <label class="visibility-option"><input name="whatsapp_enabled" type="checkbox"> WhatsApp</label>
+              <label>Estado
+                <select name="status">
+                  <option value="draft">Borrador</option>
+                  <option value="archived">Archivada en el historial</option>
+                </select>
+              </label>
+            </fieldset>
+            <div class="promotion-actions">
+              <button class="button" id="campaign-save" type="submit">Guardar campaña</button>
+              <button class="button secondary" id="campaign-close" type="button">Volver al listado</button>
+            </div>
+            <section id="campaign-email-preview" aria-labelledby="campaign-email-title" hidden>
+              <h3 id="campaign-email-title">Vista previa de correo</h3>
+              <p>El envío por correo se habilitará después de verificar el dominio de INÉDITA en Resend.</p>
+              <div class="card campaign-message" id="campaign-email-message"></div>
+            </section>
+            <section id="campaign-wa-preview" aria-labelledby="campaign-wa-title" hidden>
+              <h3 id="campaign-wa-title">Vista previa de WhatsApp</h3>
+              <img id="campaign-wa-image" class="promotion-preview" alt="" hidden>
+              <textarea id="campaign-wa-message" aria-label="Mensaje de WhatsApp" rows="6" readonly></textarea>
+            </section>
+          </form>
+          <section id="campaign-contact" aria-labelledby="campaign-contact-title" hidden>
+            <h3 id="campaign-contact-title">Seleccionar una clienta</h3>
+            <form id="campaign-search">
+              <label>Nombre, correo o teléfono
+                <input name="term" type="search" maxlength="160" required>
+              </label>
+              <button class="button secondary" type="submit">Buscar</button>
+            </form>
+            <label>Resultados
+              <select id="campaign-customer"><option value="">Elegí una clienta</option></select>
+            </label>
+            <p id="campaign-consent" role="status"></p>
+            <div class="promotion-actions" id="campaign-wa-actions" hidden>
+              <button class="button secondary" id="campaign-copy" type="button">Copiar mensaje</button>
+              <button class="button secondary" id="campaign-download" type="button">Descargar imagen</button>
+              <button class="button" id="campaign-open" type="button">Abrir conversación</button>
+            </div>
+          </section>
         </div>
         <div id="promotions" hidden>
           <p id="promotions-status" role="status"></p>
