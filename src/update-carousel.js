@@ -1,10 +1,9 @@
-let carousel;
+const carousels = new WeakMap();
 
-function initNewsCarousel() {
-  const root = document.querySelector('.news-carousel');
-  const track = root.querySelector('.news-track');
-  const previous = root.querySelector('.news-previous');
-  const next = root.querySelector('.news-next');
+function initCarousel(root) {
+  const track = root.querySelector('.update-track');
+  const previous = root.querySelector('.update-previous');
+  const next = root.querySelector('.update-next');
 
   function updateControls() {
     const max = track.scrollWidth - track.clientWidth;
@@ -35,12 +34,13 @@ function initNewsCarousel() {
   track.addEventListener('scroll', updateControls, { passive: true });
   new ResizeObserver(updateControls).observe(track);
 
-  return { root, track, updateControls };
+  return { track, updateControls };
 }
 
-export function renderNewsCarousel(articles) {
-  carousel ??= initNewsCarousel();
-  const { root, track, updateControls } = carousel;
+export function renderUpdateCarousel(section, articles) {
+  const root = section.querySelector('.update-carousel');
+  if (!carousels.has(root)) carousels.set(root, initCarousel(root));
+  const { track, updateControls } = carousels.get(root);
   track.replaceChildren(...articles);
   root.hidden = articles.length === 0;
   updateControls();
