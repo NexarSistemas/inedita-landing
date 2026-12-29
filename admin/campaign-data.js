@@ -2,6 +2,8 @@ import { isLandingImagePath } from '../src/image-path.js';
 import { imageEntryRepository, withTimeout } from './promotion-data.js';
 
 const table = 'landing_campaigns';
+const emailDeliveries = 'landing_campaign_email_deliveries';
+const deliveryColumns = 'customer_id,email,attempt_id,status,reason,resend_id,updated_at';
 const contentColumns = [
   'title', 'description', 'body', 'coupon', 'link_url', 'cta_label', 'cta_url',
   'email_enabled', 'whatsapp_enabled', 'campaign_type', 'source_promotion_id', 'image_path', 'image_alt',
@@ -131,7 +133,27 @@ export function campaignRepository(client) {
     },
     customer(id) {
       return read(client.from('landing_customers')
-        .select('id,subscribed,whatsapp_subscribed,phone').eq('id', id).maybeSingle());
+        .select('id,email,subscribed,whatsapp_subscribed,phone').eq('id', id).maybeSingle());
+    },
+    emailDelivery(campaignId, customerId) {
+      return read(client.from(emailDeliveries).select(deliveryColumns)
+        .eq('campaign_id', campaignId).eq('customer_id', customerId).maybeSingle());
+    },
+    emailHistory(campaignId, page) {
+      const offset = page * campaignPageSize;
+      return read(client.from(emailDeliveries).select(deliveryColumns).eq('campaign_id', campaignId)
+        .order('created_at', { ascending: false }).order('customer_id').range(offset, offset + campaignPageSize));
+    },
+    async sendEmail(body) {
+      const { data, error } = await client.functions.invoke('send-campaign-email', {
+        body, signal: AbortSignal.timeout(16000),
+      });
+      if (!error) return data;
+      if (error.context instanceof Response) {
+        const result = await error.context.json().catch(() => null);
+        if (result?.code) return result;
+      }
+      throw error;
     },
   };
 }
