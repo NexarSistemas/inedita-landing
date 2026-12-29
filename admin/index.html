@@ -221,12 +221,12 @@
                 <label>Cupón <input name="coupon" maxlength="80" aria-describedby="campaign-coupon-help"></label>
                 <small id="campaign-coupon-help">Ingresá un código previamente creado en Tiendanube para comunicarlo en el mensaje.</small>
                 <div class="promotion-grid">
-                  <label>Texto de acción <input name="cta_label" maxlength="80"></label>
+                  <label>Texto del botón (opcional) <input name="cta_label" maxlength="80"></label>
                   <div>
                     <label>Destino del botón
                       <input name="cta_url" type="url" maxlength="2048" placeholder="https://" aria-describedby="campaign-destination-help">
                     </label>
-                    <small id="campaign-destination-help">Enlace HTTPS a un producto, una categoría, la tienda de Tiendanube u otra página.</small>
+                    <small id="campaign-destination-help">Completá ambos campos para mostrar el botón. Usá un enlace HTTPS.</small>
                   </div>
                 </div>
               </section>
@@ -253,6 +253,35 @@
                 </select>
               </label>
             </fieldset>
+            <section class="campaign-group" aria-labelledby="campaign-save-title">
+              <h3 id="campaign-save-title">Guardado y vistas previas</h3>
+              <div class="promotion-actions">
+                <button class="button" id="campaign-save" type="submit">Guardar campaña</button>
+                <button class="button secondary" id="campaign-close" type="button">Volver al listado</button>
+              </div>
+              <section id="campaign-email-preview" class="campaign-email-preview" aria-labelledby="campaign-email-title" hidden>
+                <h3 id="campaign-email-title">Vista previa de correo</h3>
+                <div class="promotion-actions campaign-email-sizes" role="group" aria-label="Tamaño de la vista previa">
+                  <button class="button secondary" id="campaign-email-desktop" type="button" aria-pressed="true">Escritorio</button>
+                  <button class="button secondary" id="campaign-email-mobile" type="button" aria-pressed="false">Móvil</button>
+                </div>
+                <iframe id="campaign-email-frame" class="campaign-email-frame" title="Contenido del correo" sandbox referrerpolicy="no-referrer"></iframe>
+              </section>
+              <details id="campaign-email-history" hidden>
+                <summary>Historial de envíos por correo</summary>
+                <p id="campaign-email-history-status" role="status"></p>
+                <ul id="campaign-email-history-list"></ul>
+                <div class="promotion-actions">
+                  <button class="button secondary" id="campaign-email-history-prev" type="button" hidden>Anterior</button>
+                  <button class="button secondary" id="campaign-email-history-next" type="button" hidden>Siguiente</button>
+                </div>
+              </details>
+              <section id="campaign-wa-preview" aria-labelledby="campaign-wa-title" hidden>
+                <h3 id="campaign-wa-title">Vista previa de WhatsApp</h3>
+                <img id="campaign-wa-image" class="promotion-preview" alt="" hidden>
+                <textarea id="campaign-wa-message" aria-label="Mensaje de WhatsApp" rows="6" readonly></textarea>
+              </section>
+            </section>
             <section id="campaign-contact" aria-labelledby="campaign-contact-title" hidden>
               <h4 id="campaign-contact-title">Destinataria</h4>
               <div id="campaign-picked" class="campaign-recipient" hidden>
@@ -278,31 +307,6 @@
                 <button class="button secondary" id="campaign-download" type="button">Descargar imagen</button>
                 <button class="button" id="campaign-open" type="button">Abrir conversación</button>
               </div>
-            </section>
-            <section class="campaign-group" aria-labelledby="campaign-save-title">
-              <h3 id="campaign-save-title">Guardado y vistas previas</h3>
-              <div class="promotion-actions">
-                <button class="button" id="campaign-save" type="submit">Guardar campaña</button>
-                <button class="button secondary" id="campaign-close" type="button">Volver al listado</button>
-              </div>
-              <section id="campaign-email-preview" aria-labelledby="campaign-email-title" hidden>
-                <h3 id="campaign-email-title">Vista previa de correo</h3>
-                <div class="card campaign-message" id="campaign-email-message"></div>
-              </section>
-              <details id="campaign-email-history" hidden>
-                <summary>Historial de envíos por correo</summary>
-                <p id="campaign-email-history-status" role="status"></p>
-                <ul id="campaign-email-history-list"></ul>
-                <div class="promotion-actions">
-                  <button class="button secondary" id="campaign-email-history-prev" type="button" hidden>Anterior</button>
-                  <button class="button secondary" id="campaign-email-history-next" type="button" hidden>Siguiente</button>
-                </div>
-              </details>
-              <section id="campaign-wa-preview" aria-labelledby="campaign-wa-title" hidden>
-                <h3 id="campaign-wa-title">Vista previa de WhatsApp</h3>
-                <img id="campaign-wa-image" class="promotion-preview" alt="" hidden>
-                <textarea id="campaign-wa-message" aria-label="Mensaje de WhatsApp" rows="6" readonly></textarea>
-              </section>
             </section>
           </form>
           <form id="campaign-search" role="search" aria-label="Buscar clientas"></form>

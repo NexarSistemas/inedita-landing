@@ -1,9 +1,8 @@
+import { httpsLink, renderCampaignEmail } from '../../../src/campaign-email.js';
 import { signUnsubscribe, uuid } from '../_shared/resend-security.js';
 
 const from = 'INÉDITA San Juan <novedades@ineditasanjuan.com.ar>';
 const replyTo = 'ineditasanjuan@gmail.com';
-const footer = 'Podés dejar de recibir los correos de INÉDITA desde este enlace:';
-const unsubscribeHelp = 'Si el enlace venció, respondé a este mensaje para solicitar la baja.';
 const address = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const imagePath = /^(campaigns|promotions)\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
 const cors = {
@@ -16,42 +15,13 @@ function response(status, body) {
   return Response.json(body, { status, headers: { ...cors, 'Cache-Control': 'no-store' } });
 }
 
-function escapeHtml(value) {
-  return value.replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[char]);
-}
-
-function httpsLink(value) {
-  if (!/^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?(?:[/?#][^\s\p{Cc}\\]*)?$/u.test(value ?? '')) return null;
-  try {
-    return new URL(value).hostname ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 function emailPayload(client, campaign, email, attemptId, unsubscribe) {
-  const { title, description, body, coupon, link_url, cta_label, cta_url, image_path, image_alt } = campaign;
-  const paragraphs = [description, body, coupon && 'Cupón: ' + coupon].filter(Boolean);
-  const link = httpsLink(link_url);
-  const cta = httpsLink(cta_url);
-  const anchor = (url, label) => '<a href="' + escapeHtml(url) + '">' + escapeHtml(label) + '</a>';
+  const { title, image_path } = campaign;
   const imageUrl = imagePath.test(image_path ?? '')
     ? client.storage.from('landing-images').getPublicUrl(image_path).data.publicUrl : null;
-  const html = [
-    '<html lang="es-AR"><body><h1>' + escapeHtml(title) + '</h1>',
-    imageUrl && '<img src="' + escapeHtml(imageUrl) + '" alt="' + escapeHtml(image_alt ?? '') +
-      '" style="max-width:100%;height:auto">',
-    ...paragraphs.map((part) => '<p>' + escapeHtml(part).replace(/\r?\n/g, '<br>') + '</p>'),
-    link && '<p>' + anchor(link, link) + '</p>',
-    cta && cta_label && '<p>' + anchor(cta, cta_label) + '</p>',
-    '<p>' + footer + ' ' + anchor(unsubscribe.page, 'Solicitar la baja') + '</p><p>' + unsubscribeHelp + '</p></body></html>',
-  ].filter(Boolean).join('\n');
   return {
     from, reply_to: replyTo, to: [email], subject: title.replace(/\p{Cc}+/gu, ' ').trim(),
-    html, text: [title, ...paragraphs, link, cta && cta_label && cta_label + ': ' + cta, footer + ' ' + unsubscribe.page, unsubscribeHelp]
-      .filter(Boolean).join('\n\n'),
+    ...renderCampaignEmail(campaign, { imageUrl, unsubscribeUrl: unsubscribe.page }),
     headers: {
       'List-Unsubscribe': '<' + unsubscribe.endpoint + '>',
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
