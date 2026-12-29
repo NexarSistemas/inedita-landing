@@ -5,16 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f8f5ef">
   <title>Baja de correos | INÉDITA San Juan</title>
+  <link rel="icon" href="/assets/identidad/favicon/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/assets/identidad/favicon/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/assets/identidad/favicon/favicon-180.png" sizes="180x180">
+  <link rel="stylesheet" href="./baja.css">
   <script type="module" src="./baja.js"></script>
 </head>
 <body>
-  <main>
-    <h1>Baja de correos de INÉDITA</h1>
-    <p>Confirmá si querés dejar de recibir los correos de INÉDITA San Juan.</p>
-    <button type="button" disabled>Confirmar baja de correos</button>
-    <p role="status"></p>
-    <noscript>Activá JavaScript para confirmar la baja o solicitála a ineditasanjuan@gmail.com.</noscript>
+  <main class="page">
+    <div class="subscription-card">
+      <header class="brand">
+        <img class="brand-icon" src="/assets/identidad/encabezados/escritorio/isotipo.png" alt="" width="144" height="144">
+        <img class="brand-logo" src="/assets/identidad/encabezados/escritorio/logotipo.png" alt="INÉDITA San Juan" width="400" height="153">
+      </header>
+      <section class="content" aria-labelledby="page-title">
+        <h1 id="page-title">Gestioná tu suscripción</h1>
+        <p>Confirmá si querés dejar de recibir los correos de INÉDITA San Juan.</p>
+        <button type="button" disabled>Cancelar mi suscripción</button>
+        <p class="status" role="status" aria-live="polite"></p>
+        <noscript>Activá JavaScript para confirmar la baja o solicitála a ineditasanjuan@gmail.com.</noscript>
+        <a class="return-link" href="/">Volver a INÉDITA</a>
+      </section>
+    </div>
   </main>
+  <footer>Desarrollado por <a href="https://nexarsistemas.com.ar/" target="_blank" rel="noopener noreferrer">Nexar Sistemas</a></footer>
 </body>
 </html>
