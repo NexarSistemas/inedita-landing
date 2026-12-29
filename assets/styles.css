@@ -410,10 +410,12 @@ dialog button {
 [data-landing-content], .promotion p, .news-item p { white-space: pre-line; }
 
 .promotion img, .news-item img {
-  width: 100%;
-  aspect-ratio: 4 / 3;
+  display: block;
+  max-width: 100%;
+  max-height: 400px;
+  width: auto;
+  height: auto;
   margin-top: .75rem;
-  object-fit: cover;
 }
 
 .purchase { display: flex; width: fit-content; }
