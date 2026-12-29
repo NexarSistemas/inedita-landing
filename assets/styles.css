@@ -570,3 +570,14 @@ dialog button {
   .customer-signup { padding-right: 3.5rem; }
   .signup-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.foot-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; }
+.admin-link { gap: .35rem; font-size: .8rem; }
+.admin-link svg { width: 14px; height: 14px; }
+
+.error-page { min-height: 100vh; display: flex; flex-direction: column; }
+.error-main { flex: 1; display: grid; place-items: center; padding-block: clamp(2rem, 7vw, 5rem); }
+.error-panel { width: 100%; padding: clamp(2rem, 7vw, 6rem); background: var(--linen); text-align: center; }
+.error-code { margin: 0 0 .75rem; color: var(--cocoa); font: 400 clamp(4.5rem, 12vw, 9rem)/1 var(--serif); letter-spacing: -.055em; }
+.error-panel h1 { margin: 0; font: 400 clamp(2rem, 4vw, 3.3rem)/1.1 var(--serif); }
+.error-panel p:not(.error-code) { margin: 1.1rem 0 1.7rem; color: var(--muted); }
