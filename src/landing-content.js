@@ -1,3 +1,4 @@
+import { renderNewsCarousel } from './news-carousel.js';
 import { supabaseUrl, supabasePublishableKey } from '../admin/config.js';
 import { isGoogleMapsUrl, isTiendanubeUrl } from './channels.js';
 import { isLandingImagePath } from './image-path.js';
@@ -111,10 +112,10 @@ function renderNews(rows, images) {
     heading.textContent = row.title;
     const description = document.createElement('p');
     description.textContent = row.description;
-    article.append(heading, description);
 
     const image = publicImage(images, 'news', row.image_path, isText(row.image_alt, 250) ? row.image_alt : '');
     if (image) article.append(image);
+    article.append(heading, description);
     if (isNewsLink(row.external_url)) {
       const link = document.createElement('a');
       link.className = 'text-link';
@@ -127,7 +128,7 @@ function renderNews(rows, images) {
     }
     articles.push(article);
   }
-  document.querySelector('#contenido-novedades').replaceChildren(...articles);
+  renderNewsCarousel(articles);
   document.querySelector('#novedades-instagram').hidden = articles.length > 0;
 }
 
