@@ -3,6 +3,7 @@ import { signUnsubscribe, uuid } from '../_shared/resend-security.js';
 const from = 'INÉDITA San Juan <novedades@ineditasanjuan.com.ar>';
 const replyTo = 'ineditasanjuan@gmail.com';
 const footer = 'Podés dejar de recibir los correos de INÉDITA desde este enlace:';
+const unsubscribeHelp = 'Si el enlace venció, respondé a este mensaje para solicitar la baja.';
 const address = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const imagePath = /^(campaigns|promotions)\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
 const cors = {
@@ -45,11 +46,11 @@ function emailPayload(client, campaign, email, attemptId, unsubscribe) {
     ...paragraphs.map((part) => '<p>' + escapeHtml(part).replace(/\r?\n/g, '<br>') + '</p>'),
     link && '<p>' + anchor(link, link) + '</p>',
     cta && cta_label && '<p>' + anchor(cta, cta_label) + '</p>',
-    '<p>' + footer + ' ' + anchor(unsubscribe.page, 'Solicitar la baja') + '</p></body></html>',
+    '<p>' + footer + ' ' + anchor(unsubscribe.page, 'Solicitar la baja') + '</p><p>' + unsubscribeHelp + '</p></body></html>',
   ].filter(Boolean).join('\n');
   return {
     from, reply_to: replyTo, to: [email], subject: title.replace(/\p{Cc}+/gu, ' ').trim(),
-    html, text: [title, ...paragraphs, link, cta && cta_label && cta_label + ': ' + cta, footer + ' ' + unsubscribe.page]
+    html, text: [title, ...paragraphs, link, cta && cta_label && cta_label + ': ' + cta, footer + ' ' + unsubscribe.page, unsubscribeHelp]
       .filter(Boolean).join('\n\n'),
     headers: {
       'List-Unsubscribe': '<' + unsubscribe.endpoint + '>',

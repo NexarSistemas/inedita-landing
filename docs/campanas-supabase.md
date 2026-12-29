@@ -61,7 +61,10 @@ a `ineditasanjuan@gmail.com`. Resend usa la región del dominio emisor
 
 El enlace del mensaje abre la confirmación de baja en `/baja/`. La interfaz
 de baja del cliente de correo puede enviar un POST sin sesión mediante
-`List-Unsubscribe` y `List-Unsubscribe-Post`. La baja registra fecha, origen
+`List-Unsubscribe` y `List-Unsubscribe-Post`. Abrir el enlace solo muestra
+la confirmación. Los tokens firmados vencen a los 365 días. Si un enlace
+venció, la destinataria puede pedir la baja respondiendo al correo.
+La baja registra fecha, origen
 e intento en el historial de consentimiento y desactiva el permiso de
 correo para la dirección y la autorización con las que se envió. Si la
 clienta otorgó un permiso nuevo, necesitás un enlace asociado a ese permiso
@@ -113,6 +116,8 @@ de baja por correo con el que fueron entregados.
    el cuerpo original y verifica la marca de tiempo. El POST
    `/resend-webhook/unsubscribe` verifica el token individual. Supabase
    inyecta las credenciales de servicio en ambas funciones.
+   [Contrato de Resend](https://resend.com/docs/dashboard/webhooks/verify-webhooks-requests)
+   · [Configuración de Supabase](https://supabase.com/docs/guides/functions/function-configuration)
 5. Con una cuenta administrativa de pruebas, una ficha ficticia y una
    casilla que controles o los destinos de prueba de Resend, verificá la
    entrega, los eventos y los reintentos del webhook. En el mensaje de

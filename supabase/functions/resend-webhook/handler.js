@@ -42,10 +42,6 @@ export function resendWebhookHandler({ webhookSecret, unsubscribeSecret, unsubsc
         if (request.method !== 'POST') return reply(405, { ...cors, Allow: 'POST' });
         const secret = unsubscribeSecret();
         if (!secret) return reply(503, cors);
-        const token = url.searchParams.get('token') ?? '';
-        if (token.length !== 80) return reply(400, cors);
-        const attempt = await verifyUnsubscribe(token, secret);
-        if (!attempt) return reply(400, cors);
         const contentType = request.headers.get('Content-Type') ?? '';
         const body = await readBody(request, 4096);
         if (!body) return reply(413, cors);
@@ -54,6 +50,9 @@ export function resendWebhookHandler({ webhookSecret, unsubscribeSecret, unsubsc
         const oneClick = form?.get('List-Unsubscribe') === 'One-Click';
         const confirmed = cors['Access-Control-Allow-Origin'] && form?.get('confirm') === '1';
         if (!oneClick && !confirmed) return reply(400, cors);
+        const token = oneClick ? url.searchParams.get('token') : form.get('token');
+        const attempt = await verifyUnsubscribe(token, secret, now());
+        if (!attempt) return reply(400, cors);
         const { error } = await database().rpc('landing_unsubscribe_campaign_email', {
           p_attempt_id: attempt,
           p_source: oneClick ? 'email_one_click' : 'email_link',
@@ -76,7 +75,7 @@ export function resendWebhookHandler({ webhookSecret, unsubscribeSecret, unsubsc
         return reply(400);
       }
       if (typeof event?.type !== 'string') return reply(400);
-      if (!eventTypes.has(event.type)) return reply(204);
+      if (!eventTypes.has(event.type)) return reply(200);
       const data = event.data;
       if (typeof data?.email_id !== 'string' || !data.email_id || data.email_id.length > 200 ||
           typeof event.created_at !== 'string' || !Number.isFinite(Date.parse(event.created_at))) return reply(400);
@@ -92,7 +91,7 @@ export function resendWebhookHandler({ webhookSecret, unsubscribeSecret, unsubsc
         p_email: Array.isArray(data.to) && data.to.length === 1 &&
           typeof data.to[0] === 'string' && data.to[0].length <= 254 ? data.to[0].toLowerCase() : null,
       });
-      return reply(error ? 500 : 204);
+      return reply(error ? 500 : 200);
     } catch {
       return reply(500);
     }

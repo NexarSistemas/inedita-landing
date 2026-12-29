@@ -18,7 +18,7 @@ const emailStatuses = {
 const providerStatuses = {
   'email.delivered': 'Entregado.',
   'email.bounced': 'Rebotado (definitivo).',
-  'email.bounced_temporary': 'Rebotado sin supresión.',
+  'email.bounced_temporary': 'Rebotado (temporal o sin clasificación definitiva).',
   'email.complained': 'Suprimido por queja.',
   'email.suppressed': 'Suprimido por Resend.',
   'email.failed': 'Falló la entrega.',

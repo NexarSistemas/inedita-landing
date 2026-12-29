@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import { resendWebhookHandler } from '../supabase/functions/resend-webhook/handler.js';
-import { signUnsubscribe } from '../supabase/functions/_shared/resend-security.js';
+import { signUnsubscribe, unsubscribeLifetimeSeconds } from '../supabase/functions/_shared/resend-security.js';
 
 const now = Date.parse('2026-12-29T12:00:00Z');
 const attempt = '37d7bbfd-3e43-4342-9524-efd4ece5fb7c';
@@ -51,7 +51,7 @@ function eventRequest({
 
 test('verifies the original Svix body and sends the stable event ID and bounce type to the database', async () => {
   const { handler, calls } = fixture();
-  assert.equal((await handler(eventRequest())).status, 204);
+  assert.equal((await handler(eventRequest())).status, 200);
   assert.deepEqual(calls, [{ name: 'landing_record_resend_event', args: {
     p_event_id: 'msg_event123', p_resend_id: 'provider-id', p_event_type: 'email.bounced',
     p_occurred_at: example.created_at, p_permanent_bounce: true, p_attempt_id: attempt,
@@ -76,17 +76,20 @@ test('distinguishes transient bounces, delivery delay, and other supported event
   for (const type of ['email.bounced', 'email.delivery_delayed', 'email.complained', 'email.suppressed',
     'email.delivered', 'email.failed', 'email.sent']) {
     const event = { ...example, type, data: { ...example.data, bounce: { type: 'Transient' } } };
-    assert.equal((await handler(eventRequest({ event }))).status, 204);
+    assert.equal((await handler(eventRequest({ event }))).status, 200);
   }
   assert.equal(calls.length, 6);
   assert.ok(calls.every(({ args }) => !args.p_permanent_bounce));
   state.databaseError = true;
   assert.equal((await handler(eventRequest())).status, 500);
+  state.databaseError = false;
+  assert.equal((await handler(eventRequest())).status, 200);
+  assert.equal(calls.at(-1).args.p_event_id, calls.at(-2).args.p_event_id);
 });
 
 test('honors RFC 8058 and confirmed links without session, while GET does not withdraw consent', async () => {
   const { handler, calls } = fixture();
-  const token = await signUnsubscribe(attempt, unsubscribeKey);
+  const token = await signUnsubscribe(attempt, unsubscribeKey, now);
   const url = base + '/unsubscribe?token=' + token;
   assert.equal((await handler(new Request(url))).status, 405);
   assert.equal(calls.length, 0);
@@ -99,8 +102,8 @@ test('honors RFC 8058 and confirmed links without session, while GET does not wi
   assert.ok(calls.every(({ name, args }) => name === 'landing_unsubscribe_campaign_email' &&
     args.p_attempt_id === attempt && args.p_source === 'email_one_click'));
 
-  const confirm = await handler(new Request(url, {
-    method: 'POST', headers: { Origin: new URL(page).origin }, body: new URLSearchParams({ confirm: '1' }),
+  const confirm = await handler(new Request(base + '/unsubscribe', {
+    method: 'POST', headers: { Origin: new URL(page).origin }, body: new URLSearchParams({ confirm: '1', token }),
   }));
   assert.equal(confirm.status, 204);
   assert.equal(confirm.headers.get('Access-Control-Allow-Origin'), new URL(page).origin);
@@ -109,17 +112,48 @@ test('honors RFC 8058 and confirmed links without session, while GET does not wi
 
 test('rejects tampered tokens, ordinary form posts and untrusted confirmation origins', async () => {
   const { handler, calls } = fixture();
-  const token = await signUnsubscribe(attempt, unsubscribeKey);
-  for (const [value, origin, form] of [
-    [token.replace(/^./, '0'), new URL(page).origin, { confirm: '1' }],
-    [token.slice(0, 37) + (token[37] === 'A' ? 'B' : 'A') + token.slice(38), new URL(page).origin, { confirm: '1' }],
-    [token, 'https://other.example.test', { confirm: '1' }],
-    [token, new URL(page).origin, { 'List-Unsubscribe': 'wrong' }],
+  const token = await signUnsubscribe(attempt, unsubscribeKey, now);
+  const [id, expiresAt, signature] = token.split('.');
+  const url = base + '/unsubscribe';
+  for (const tampered of [
+    token.replace(/^./, '0'),
+    id + '.' + (Number(expiresAt) + 1) + '.' + signature,
+    id + '.' + expiresAt + '.' + (signature[0] === 'A' ? 'B' : 'A') + signature.slice(1),
   ]) {
-    const request = new Request(base + '/unsubscribe?token=' + value, {
-      method: 'POST', headers: { Origin: origin }, body: new URLSearchParams(form),
+    const request = new Request(url + '?token=' + tampered, {
+      method: 'POST', body: new URLSearchParams({ 'List-Unsubscribe': 'One-Click' }),
     });
     assert.equal((await handler(request)).status, 400);
   }
+  const wrongOrigin = new Request(url, {
+    method: 'POST', headers: { Origin: 'https://other.example.test' },
+    body: new URLSearchParams({ confirm: '1', token }),
+  });
+  assert.equal((await handler(wrongOrigin)).status, 400);
+  const invalidForm = new Request(url + '?token=' + token, {
+    method: 'POST', body: new URLSearchParams({ 'List-Unsubscribe': 'wrong' }),
+  });
+  assert.equal((await handler(invalidForm)).status, 400);
   assert.deepEqual(calls, []);
+});
+
+test('a signed unsubscribe token expires at the same instant for the link and one-click POST', async () => {
+  const { handler, calls } = fixture();
+  const lifetime = unsubscribeLifetimeSeconds * 1000;
+  const beforeExpiry = await signUnsubscribe(attempt, unsubscribeKey, now - lifetime + 1000);
+  const expired = await signUnsubscribe(attempt, unsubscribeKey, now - lifetime);
+  const url = base + '/unsubscribe';
+  const origin = new URL(page).origin;
+
+  for (const [token, expected] of [[beforeExpiry, 204], [expired, 400]]) {
+    const link = new Request(url, {
+      method: 'POST', headers: { Origin: origin }, body: new URLSearchParams({ confirm: '1', token }),
+    });
+    const oneClick = new Request(url + '?token=' + token, {
+      method: 'POST', body: new URLSearchParams({ 'List-Unsubscribe': 'One-Click' }),
+    });
+    assert.equal((await handler(link)).status, expected);
+    assert.equal((await handler(oneClick)).status, expected);
+  }
+  assert.equal(calls.length, 2);
 });

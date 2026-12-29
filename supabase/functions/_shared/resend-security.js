@@ -1,6 +1,7 @@
 const encoder = new TextEncoder();
 export const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const signatureAlgorithm = { name: 'HMAC', hash: 'SHA-256' };
+export const unsubscribeLifetimeSeconds = 365 * 24 * 60 * 60;
 
 function base64(bytes) {
   return btoa(String.fromCharCode(...bytes));
@@ -41,19 +42,23 @@ async function unsubscribeKey(secret, usage) {
   return crypto.subtle.importKey('raw', bytes, signatureAlgorithm, false, [usage]);
 }
 
-function tokenMessage(attemptId) {
-  return encoder.encode('inedita:email-unsubscribe:v1:' + attemptId);
+function tokenMessage(attemptId, expiresAt) {
+  return encoder.encode('inedita:email-unsubscribe:v2:' + attemptId + ':' + expiresAt);
 }
 
-export async function signUnsubscribe(attemptId, secret) {
+export async function signUnsubscribe(attemptId, secret, now = Date.now()) {
+  const expiresAt = Math.floor(now / 1000) + unsubscribeLifetimeSeconds;
   const key = await unsubscribeKey(secret, 'sign');
-  const signature = await crypto.subtle.sign('HMAC', key, tokenMessage(attemptId));
-  return attemptId + '.' + base64(new Uint8Array(signature)).replace(/\+/g, '-').replace(/\//g, '_').slice(0, -1);
+  const signature = await crypto.subtle.sign('HMAC', key, tokenMessage(attemptId, expiresAt));
+  const encoded = base64(new Uint8Array(signature)).replace(/\+/g, '-').replace(/\//g, '_').slice(0, -1);
+  return attemptId + '.' + expiresAt + '.' + encoded;
 }
 
-export async function verifyUnsubscribe(token, secret) {
-  const [attemptId, signature, extra] = (token ?? '').split('.');
-  if (extra !== undefined || !uuid.test(attemptId) || !/^[A-Za-z0-9_-]{43}$/.test(signature ?? '')) return null;
+export async function verifyUnsubscribe(token, secret, now = Date.now()) {
+  if (typeof token !== 'string' || token.length !== 91) return null;
+  const [attemptId, expiresAt, signature, extra] = token.split('.');
+  if (extra !== undefined || !uuid.test(attemptId) || !/^\d{10}$/.test(expiresAt ?? '') ||
+      !/^[A-Za-z0-9_-]{43}$/.test(signature ?? '') || Number(expiresAt) <= Math.floor(now / 1000)) return null;
   let bytes;
   try {
     bytes = decodeBase64(signature.replace(/-/g, '+').replace(/_/g, '/') + '=');
@@ -61,5 +66,5 @@ export async function verifyUnsubscribe(token, secret) {
     return null;
   }
   const key = await unsubscribeKey(secret, 'verify');
-  return await crypto.subtle.verify('HMAC', key, bytes, tokenMessage(attemptId)) ? attemptId : null;
+  return await crypto.subtle.verify('HMAC', key, bytes, tokenMessage(attemptId, expiresAt)) ? attemptId : null;
 }
