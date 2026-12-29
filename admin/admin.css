@@ -179,9 +179,20 @@ form .button { margin-top: .65rem; }
 .campaign-group > small { margin-top: -.3rem; }
 .campaign-group .promotion-grid small { display: block; margin-top: .3rem; }
 #campaign-form input[type="file"] { min-width: 0; }
-.campaign-message { overflow-wrap: anywhere; }
-.campaign-message p { white-space: pre-wrap; }
-.campaign-message .button { display: inline-block; }
+.campaign-email-preview { display: grid; gap: .65rem; }
+.campaign-email-sizes { margin: 0; }
+.campaign-email-sizes .button[aria-pressed="true"] { background: var(--cocoa); color: white; border-color: var(--cocoa); }
+.campaign-email-frame {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: 760px;
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--paper);
+}
+.campaign-email-frame-mobile { max-width: 377px; }
 
 .campaign-group { display: grid; gap: .65rem; border-top: 1px solid #ded4c9; padding-top: .85rem; }
 .campaign-group h3, #campaign-contact h4 { margin: 0; }

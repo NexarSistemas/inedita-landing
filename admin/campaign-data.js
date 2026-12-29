@@ -1,3 +1,4 @@
+import { httpsLink } from '../src/campaign-email.js';
 import { isLandingImagePath } from '../src/image-path.js';
 import { imageEntryRepository, withTimeout } from './promotion-data.js';
 
@@ -15,15 +16,6 @@ export const campaignTypes = new Map([
   ['loyalty', ['Fidelización', 'Para agradecer a las clientas y fomentar nuevas compras.']],
   ['special_promotion', ['Promoción especial', 'Para comunicar una novedad, un beneficio puntual o una acción de temporada.']],
 ]);
-
-function httpsLink(value) {
-  if (!/^https:\/\/[A-Za-z0-9.-]+(?::[0-9]+)?(?:[/?#][^\s\u0000-\u001f\u007f\\]*)?$/u.test(value)) return null;
-  try {
-    return new URL(value).hostname ? value : null;
-  } catch {
-    return null;
-  }
-}
 
 export function campaignPayload(fields, { promotionId = null, imagePath = null, hasImage = false } = {}) {
   const text = (name, limit) => {

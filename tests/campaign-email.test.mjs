@@ -6,6 +6,8 @@ const campaignId = '37d7bbfd-3e43-4342-9524-efd4ece5fb7c';
 const customerId = 'da321c6f-7680-4439-963c-20c64bd98dcd';
 const campaignUpdatedAt = '2026-12-29T12:00:00Z';
 const expectedEmail = 'clienta@example.com';
+const campaignImage = 'promotions/0e9b0c93-73e3-4f24-9341-aa4b2aec01da.webp';
+const publicImage = 'https://edge.example.test/storage/v1/object/public/landing-images/' + campaignImage;
 
 function fixture() {
   const state = {
@@ -24,6 +26,15 @@ function fixture() {
     rpc: async (name) => {
       assert.equal(name, 'landing_admin_authorized');
       return { data: state.admin };
+    },
+    storage: {
+      from(bucket) {
+        assert.equal(bucket, 'landing-images');
+        return { getPublicUrl(path) {
+          assert.equal(path, campaignImage);
+          return { data: { publicUrl: publicImage } };
+        } };
+      },
     },
     from(table) {
       return {
@@ -173,6 +184,27 @@ test('uses the fixed sender, Reply-To, confirmed address and stored campaign con
   assert.match(sent.body.html, /&lt;script&gt;.*&lt;\/script&gt;/);
   assert.match(sent.body.html, /a=1&amp;b=2/);
   assert.doesNotMatch(sent.body.html, /javascript:/);
+});
+
+test('uses the stored promotional image and preserves the plain-text alternative', async () => {
+  const { state, request } = fixture();
+  Object.assign(state.campaign, {
+    description: '¡Hola!\nConocé la colección.', body: 'Primer párrafo.\n\nSegundo párrafo.',
+    coupon: 'ESTRENO', link_url: 'https://example.com/referencia',
+    image_path: campaignImage, image_alt: 'Colección & novedades',
+  });
+  assert.equal((await request()).status, 'accepted');
+  const [{ body }] = state.sends;
+  assert.ok(body.html.includes('src="' + publicImage + '"'));
+  assert.ok(body.html.includes('alt="Colección &amp; novedades"'));
+  const endpoint = new URL(body.headers['List-Unsubscribe'].slice(1, -1));
+  const page = 'https://landing.example.test/baja/#' + endpoint.searchParams.get('token');
+  assert.equal(body.text, [
+    state.campaign.title, state.campaign.description, state.campaign.body, 'Cupón: ESTRENO',
+    state.campaign.link_url, 'Tienda: ' + state.campaign.cta_url,
+    'Podés dejar de recibir los correos de INÉDITA desde este enlace: ' + page,
+    'Si el enlace venció, respondé a este mensaje para solicitar la baja.',
+  ].join('\n\n'));
 });
 
 test('blocks concurrent submissions, a recreated customer and a changed email', async () => {

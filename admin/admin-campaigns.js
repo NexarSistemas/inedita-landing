@@ -1,3 +1,4 @@
+import { renderCampaignEmail } from '../src/campaign-email.js';
 import {
   campaignMessage, campaignPageSize, campaignPayload, campaignRepository, campaignTypes,
   duplicateCampaign, sameWhatsAppDestination, whatsappChat, whatsappMessage, whatsappNumber,
@@ -99,6 +100,10 @@ export function mountCampaigns(client, showNotice) {
   const download = find('download');
   const open = find('open');
   const waMessage = find('wa-message');
+  const emailPreview = find('email-preview');
+  const emailFrame = find('email-frame');
+  const desktopPreview = find('email-desktop');
+  const mobilePreview = find('email-mobile');
   const emailActions = find('email-actions');
   const sendEmail = find('send-email');
   const emailResult = find('email-result');
@@ -132,6 +137,8 @@ export function mountCampaigns(client, showNotice) {
   let imagePath;
   let file;
   let objectUrl;
+  let draftImageUrl;
+  let previewTimer;
   let selected;
   let sources = new Map();
   let savedFields;
@@ -178,36 +185,25 @@ export function mountCampaigns(client, showNotice) {
     const message = campaignMessage(draft);
     const url = objectUrl || repository.imageUrl(imagePath);
     clearImage.hidden = readOnly || !url;
-    find('email-preview').hidden = !draft.email_enabled;
+    emailPreview.hidden = !draft.email_enabled;
     find('wa-preview').hidden = !draft.whatsapp_enabled;
     contact.hidden = readOnly || (!draft.email_enabled && !draft.whatsapp_enabled);
     find('type-help').textContent = campaignTypes.get(draft.campaign_type)?.[1] ??
       'El tipo organiza las campañas y es independiente de los permisos y cupones.';
 
-    const content = document.createDocumentFragment();
-    message.parts.forEach((text, index) => {
-      const part = document.createElement(index === 0 && draft.title.trim() ? 'h4' : 'p');
-      part.textContent = text;
-      content.append(part);
-    });
-    if (url) {
-      const image = document.createElement('img');
-      image.className = 'promotion-preview';
-      previewImage(image, url, draft.image_alt);
-      content.prepend(image);
+    clearTimeout(previewTimer);
+    if (draft.email_enabled) {
+      previewTimer = setTimeout(() => {
+        const content = Object.fromEntries(textFields.map((name) => [name, draft[name].trim()]));
+        content.title ||= 'Título de la campaña';
+        const { html } = renderCampaignEmail(content, {
+          imageUrl: draftImageUrl ?? (file ? null : url), preview: true,
+        });
+        if (emailFrame.srcdoc !== html) emailFrame.srcdoc = html;
+      }, 150);
+    } else {
+      emailFrame.removeAttribute('srcdoc');
     }
-    function previewLink(label, href, cta = false) {
-      const link = document.createElement('a');
-      link.textContent = label;
-      link.href = href;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      if (cta) link.className = 'button secondary';
-      content.append(link);
-    }
-    if (message.link) previewLink(message.link, message.link);
-    if (message.cta && message.label) previewLink(message.label, message.cta, true);
-    find('email-message').replaceChildren(content);
     waMessage.value = whatsappMessage(message);
     previewImage(find('wa-image'), url, draft.image_alt);
     renderConsent();
@@ -245,6 +241,7 @@ export function mountCampaigns(client, showNotice) {
     validatingImage = false;
     save.disabled = busy;
     if (objectUrl) URL.revokeObjectURL(objectUrl);
+    draftImageUrl = null;
     file = nextFile;
     imagePath = nextPath;
     objectUrl = file ? URL.createObjectURL(file) : null;
@@ -277,7 +274,8 @@ export function mountCampaigns(client, showNotice) {
     clearContact();
     setImage();
     form.reset();
-    find('email-message').replaceChildren();
+    clearTimeout(previewTimer);
+    emailFrame.removeAttribute('srcdoc');
     waMessage.value = '';
     previewImage(find('wa-image'), '', '');
     form.hidden = contact.hidden = true;
@@ -480,6 +478,14 @@ export function mountCampaigns(client, showNotice) {
     setImage(null, entry.image_path);
     renderPreview();
   });
+  function setPreviewSize(mobile) {
+    desktopPreview.setAttribute('aria-pressed', String(!mobile));
+    mobilePreview.setAttribute('aria-pressed', String(mobile));
+    emailFrame.classList.toggle('campaign-email-frame-mobile', mobile);
+  }
+
+  desktopPreview.addEventListener('click', () => setPreviewSize(false));
+  mobilePreview.addEventListener('click', () => setPreviewSize(true));
   clearImage.addEventListener('click', () => {
     setImage();
     fields.image_alt.value = '';
@@ -508,6 +514,13 @@ export function mountCampaigns(client, showNotice) {
       if (current !== imageVersion) return;
       setImage(candidate, imagePath);
       renderPreview();
+      const reader = new FileReader();
+      reader.addEventListener('load', () => {
+        if (file !== candidate) return;
+        draftImageUrl = reader.result;
+        renderPreview();
+      });
+      reader.readAsDataURL(candidate);
     } catch {
       if (current !== imageVersion) return;
       fields.image.value = '';
