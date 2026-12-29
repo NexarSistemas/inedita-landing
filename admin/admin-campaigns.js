@@ -8,6 +8,28 @@ const textFields = ['title', 'description', 'body', 'coupon', 'link_url', 'cta_l
 const date = new Intl.DateTimeFormat('es-AR', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Argentina/San_Juan',
 });
+const emailStatuses = {
+  pending: 'Intento pendiente de confirmación. Revisá Resend antes de continuar.',
+  accepted: 'Correo aceptado por Resend.',
+  retryable: 'Correo no enviado. Podés reintentar tras revisar el motivo.',
+  rejected: 'Correo rechazado por Resend.',
+  uncertain: 'Envío sin confirmación. Revisá Resend antes de continuar.',
+};
+const emailErrors = {
+  campaign_changed: 'La campaña cambió. Volvé a abrir el borrador guardado.',
+  not_subscribed: 'La destinataria ya no tiene autorización vigente por correo.',
+  email_changed: 'El correo cambió. Volvé a seleccionar la ficha.',
+  duplicate_attempt: 'La campaña ya tiene un intento para esta ficha o dirección. Revisá el historial.',
+  resend_unconfigured: 'El envío por correo todavía no está configurado.',
+  unauthenticated: 'La sesión venció. Volvé a iniciar sesión.',
+  forbidden: 'Se requiere una cuenta administrativa activa.',
+};
+
+function emailOutcome(row) {
+  return [emailStatuses[row.status], emailErrors[row.reason] ??
+    (/^resend_\d+$/.test(row.reason) ? 'Resend HTTP ' + row.reason.slice(7) + '.' : ''),
+  row.resend_id && 'ID de Resend ' + row.resend_id + '.'].filter(Boolean).join(' ');
+}
 
 function button(label, action) {
   const element = document.createElement('button');
@@ -65,6 +87,14 @@ export function mountCampaigns(client, showNotice) {
   const download = find('download');
   const open = find('open');
   const waMessage = find('wa-message');
+  const emailActions = find('email-actions');
+  const sendEmail = find('send-email');
+  const emailResult = find('email-result');
+  const emailHistory = find('email-history');
+  const historyStatus = find('email-history-status');
+  const historyList = find('email-history-list');
+  const historyPrev = find('email-history-prev');
+  const historyNext = find('email-history-next');
   const repository = campaignRepository(client);
   const promotions = promotionRepository(client);
 
@@ -92,6 +122,10 @@ export function mountCampaigns(client, showNotice) {
   let objectUrl;
   let selected;
   let sources = new Map();
+  let savedFields;
+  let emailDelivery;
+  let historyPage = 0;
+  let historyVersion = 0;
 
   function readFields() {
     const result = Object.fromEntries(textFields.map((name) => [name, fields[name].value]));
@@ -107,6 +141,14 @@ export function mountCampaigns(client, showNotice) {
     waActions.hidden = !fields.whatsapp_enabled.checked;
     copy.disabled = open.disabled = !available || !waMessage.value;
     download.disabled = !available || !(file || imagePath);
+    emailActions.hidden = !fields.email_enabled.checked || !selected?.subscribed || readOnly;
+    const clean = previous?.status === 'draft' && !file && imagePath === (previous.image_path ?? null) &&
+      source === previous.source_promotion_id && JSON.stringify(readFields()) === savedFields;
+    const canRetry = emailDelivery?.status === 'retryable' && emailDelivery.email === selected?.email;
+    sendEmail.disabled = busy || !clean || !previous?.email_enabled || preparing || validatingImage ||
+      Boolean(retryOperation) || Boolean(emailDelivery && !canRetry);
+    sendEmail.textContent = canRetry ? 'Reintentar envío' : 'Enviar correo';
+    sendEmail.title = clean ? '' : 'Guardá los cambios y volvé a abrir el borrador.';
   }
 
   function renderPreview() {
@@ -172,6 +214,7 @@ export function mountCampaigns(client, showNotice) {
     fieldset.disabled = readOnly || value || Boolean(retryOperation);
     save.disabled = value || validatingImage;
     close.disabled = value;
+    contact.inert = value;
     updateActions();
   }
 
@@ -189,6 +232,8 @@ export function mountCampaigns(client, showNotice) {
   function clearContact() {
     ++selectionVersion;
     selected = undefined;
+    emailDelivery = undefined;
+    emailResult.textContent = '';
     preparing = false;
     search.reset();
     submitSearch.disabled = false;
@@ -201,6 +246,11 @@ export function mountCampaigns(client, showNotice) {
     ++generation;
     retryOperation = previous = source = undefined;
     readOnly = false;
+    ++historyVersion;
+    emailHistory.open = false;
+    emailHistory.hidden = true;
+    historyList.replaceChildren();
+    historyStatus.textContent = '';
     sources = new Map();
     clearContact();
     setImage();
@@ -319,6 +369,9 @@ export function mountCampaigns(client, showNotice) {
     fields.campaign_type.value = row?.campaign_type ?? '';
     fields.campaign_type.required = !row || Boolean(row.campaign_type);
     fields.campaign_type.options[0].textContent = !row ? 'Elegí un tipo' : 'Sin clasificar';
+    savedFields = JSON.stringify(readFields());
+    emailHistory.hidden = !row;
+    historyPage = 0;
     browser.hidden = true;
     form.hidden = false;
     save.hidden = readOnly;
@@ -412,7 +465,10 @@ export function mountCampaigns(client, showNotice) {
   });
   form.addEventListener('input', (event) => {
     if (event.target === fields.email_enabled || event.target === fields.whatsapp_enabled) {
-      if (selected && !eligible(selected)) selected = undefined;
+      if (selected && !eligible(selected)) {
+        selected = emailDelivery = undefined;
+        emailResult.textContent = '';
+      }
       renderMatches();
     }
     renderPreview();
@@ -568,8 +624,17 @@ export function mountCampaigns(client, showNotice) {
         return;
       }
       selected = verified;
+      emailDelivery = undefined;
+      emailResult.textContent = '';
       renderConsent();
       find('change').focus();
+      if (previous && verified.subscribed) {
+        const delivery = await repository.emailDelivery(previous.id, verified.id).catch(() => null);
+        if (request !== selectionVersion || selected !== verified || busy) return;
+        emailDelivery = delivery;
+        if (delivery) emailResult.textContent = emailOutcome(delivery);
+        updateActions();
+      }
     } catch {
       if (request === selectionVersion) consent.textContent = 'No pudimos comprobar el permiso. Volvé a seleccionar la clienta.';
     }
@@ -578,6 +643,8 @@ export function mountCampaigns(client, showNotice) {
   find('change').addEventListener('click', () => {
     ++selectionVersion;
     selected = undefined;
+    emailDelivery = undefined;
+    emailResult.textContent = '';
     renderConsent();
     search.elements.term.focus();
   });
@@ -602,6 +669,62 @@ export function mountCampaigns(client, showNotice) {
       if (request === selectionVersion) consent.textContent = 'No se pudo buscar. Reintentá.';
     } finally {
       if (request === selectionVersion) submitSearch.disabled = false;
+    }
+  });
+
+  async function loadEmailHistory() {
+    if (!previous || !emailHistory.open) return;
+    const request = ++historyVersion;
+    historyStatus.textContent = 'Cargando envíos…';
+    historyPrev.hidden = historyNext.hidden = true;
+    historyList.replaceChildren();
+    try {
+      const rows = await repository.emailHistory(previous.id, historyPage);
+      if (request !== historyVersion) return;
+      historyList.replaceChildren(...rows.slice(0, campaignPageSize).map((row) => {
+        const item = document.createElement('li');
+        item.textContent = date.format(new Date(row.updated_at)) + ' · ' + row.email + ' · ' + emailOutcome(row) +
+          (['pending', 'uncertain'].includes(row.status) ? ' Intento ' + row.attempt_id + '.' : '');
+        return item;
+      }));
+      historyStatus.textContent = rows.length ? '' : 'Todavía no hay intentos de correo.';
+      historyPrev.hidden = historyPage === 0;
+      historyNext.hidden = rows.length <= campaignPageSize;
+    } catch {
+      if (request === historyVersion) historyStatus.textContent = 'No pudimos consultar el historial. Volvé a abrirlo para reintentar.';
+    }
+  }
+
+  emailHistory.addEventListener('toggle', () => void loadEmailHistory());
+  historyPrev.addEventListener('click', () => { historyPage -= 1; void loadEmailHistory(); });
+  historyNext.addEventListener('click', () => { historyPage += 1; void loadEmailHistory(); });
+  sendEmail.addEventListener('click', async () => {
+    if (sendEmail.disabled || emailActions.hidden || !selected) return;
+    if (!window.confirm('¿Enviar «' + previous.title + '» por correo a ' + selected.email + '?')) return;
+    const current = generation;
+    const payload = {
+      campaignId: previous.id, campaignUpdatedAt: previous.updated_at,
+      customerId: selected.id, expectedEmail: selected.email,
+      retryAttemptId: emailDelivery?.status === 'retryable' ? emailDelivery.attempt_id : null,
+    };
+    setBusy(true);
+    emailResult.textContent = 'Solicitando envío…';
+    try {
+      const result = await repository.sendEmail(payload);
+      if (current !== generation) return;
+      if (result.status) {
+        emailDelivery = { ...result, email: payload.expectedEmail };
+        emailResult.textContent = emailOutcome(emailDelivery);
+      } else {
+        emailResult.textContent = emailErrors[result.code] ?? 'No pudimos confirmar el envío. Revisá el historial.';
+      }
+    } catch {
+      if (current === generation) emailResult.textContent = 'No pudimos confirmar el envío. Revisá el historial.';
+    } finally {
+      if (current === generation) {
+        setBusy(false);
+        void loadEmailHistory();
+      }
     }
   });
 
@@ -632,7 +755,8 @@ export function mountCampaigns(client, showNotice) {
         matches = current
           ? matches.map((row) => row.id === current.id ? { ...row, ...current } : row)
           : matches.filter((row) => row.id !== before.id);
-        selected = undefined;
+        selected = emailDelivery = undefined;
+        emailResult.textContent = '';
         renderMatches();
         renderConsent();
         consent.textContent = 'El permiso o el teléfono cambió. Volvé a seleccionar la clienta antes de continuar.';

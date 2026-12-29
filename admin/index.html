@@ -265,6 +265,10 @@
                 <ul id="campaign-results" class="campaign-results" aria-label="Coincidencias"></ul>
               </div>
               <p id="campaign-consent" role="status"></p>
+              <div class="promotion-actions" id="campaign-email-actions" hidden>
+                <button class="button" id="campaign-send-email" type="button">Enviar correo</button>
+              </div>
+              <p id="campaign-email-result" role="status"></p>
               <div class="promotion-actions" id="campaign-wa-actions" hidden>
                 <button class="button secondary" id="campaign-copy" type="button">Copiar mensaje</button>
                 <button class="button secondary" id="campaign-download" type="button">Descargar imagen</button>
@@ -279,9 +283,17 @@
               </div>
               <section id="campaign-email-preview" aria-labelledby="campaign-email-title" hidden>
                 <h3 id="campaign-email-title">Vista previa de correo</h3>
-                <p>El envío por correo se habilitará después de verificar el dominio de INÉDITA en Resend.</p>
                 <div class="card campaign-message" id="campaign-email-message"></div>
               </section>
+              <details id="campaign-email-history" hidden>
+                <summary>Historial de envíos por correo</summary>
+                <p id="campaign-email-history-status" role="status"></p>
+                <ul id="campaign-email-history-list"></ul>
+                <div class="promotion-actions">
+                  <button class="button secondary" id="campaign-email-history-prev" type="button" hidden>Anterior</button>
+                  <button class="button secondary" id="campaign-email-history-next" type="button" hidden>Siguiente</button>
+                </div>
+              </details>
               <section id="campaign-wa-preview" aria-labelledby="campaign-wa-title" hidden>
                 <h3 id="campaign-wa-title">Vista previa de WhatsApp</h3>
                 <img id="campaign-wa-image" class="promotion-preview" alt="" hidden>

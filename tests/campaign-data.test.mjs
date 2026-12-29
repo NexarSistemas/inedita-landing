@@ -120,7 +120,7 @@ test('consulta la ficha vigente con su ID y busca texto literal en las fichas ex
   });
   assert.equal(await repository.customer('one'), response);
   assert.deepEqual(calls, [
-    ['from', 'landing_customers'], ['select', 'id,subscribed,whatsapp_subscribed,phone'],
+    ['from', 'landing_customers'], ['select', 'id,email,subscribed,whatsapp_subscribed,phone'],
     ['eq', 'id', 'one'], ['maybeSingle'],
   ]);
   calls.length = 0;

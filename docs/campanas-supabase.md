@@ -35,21 +35,63 @@ prefijo internacional explícito, por ejemplo `+54`. Actualizá los números
 ambiguos en Clientas con el procedimiento de autorización existente.
 
 En WhatsApp, revisá el chat, adjuntá la imagen si corresponde y confirmá
-el envío desde la aplicación. Las campañas no guardan una copia de las
-fichas de clientas ni registran envíos.
+el envío desde la aplicación.
 
-## Integración de correo pendiente
+## Enviar un correo
 
-El editor, la vista previa y los campos de correo están en
-[`admin/admin-campaigns.js`](../admin/admin-campaigns.js),
-[`admin/campaign-data.js`](../admin/campaign-data.js) y
-[`landing_campaigns`](../supabase/migrations/20261228150000_landing_campaigns.sql).
-En una etapa posterior, una función de servidor podrá leer una campaña,
-validar la membresía administrativa y consultar el consentimiento de correo
-vigente antes de preparar cada envío con Resend. Quedan pendientes el DNS y
-la verificación del remitente de INÉDITA, el enlace de baja, las supresiones
-y el registro idempotente de envíos. El editor de esta etapa solo previsualiza
-y guarda el contenido.
+1. Guardá la campaña como borrador con el canal Correo electrónico
+   habilitado. Volvé a abrirla y seleccioná una destinataria.
+2. Revisá la vista previa y la dirección de la ficha. Elegí «Enviar correo»
+   y confirmá el título y el correo en el diálogo.
+3. Consultá «Historial de envíos por correo» en el borrador o la campaña
+   archivada. El historial muestra el último resultado por destinataria.
+   «Aceptado por Resend» significa que Resend recibió la solicitud. La
+   entrega y los rebotes se verifican en Resend con el ID que muestra el panel.
+
+La Edge Function `send-campaign-email` verifica la sesión, la membresía
+activa y el borrador guardado con las políticas RLS existentes. Antes de
+llamar a Resend, vuelve a verificar la revisión de la campaña, la dirección
+confirmada y el consentimiento de correo vigente en Clientas. El envío usa
+`INÉDITA San Juan <novedades@ineditasanjuan.com.ar>` y dirige las respuestas
+a `ineditasanjuan@gmail.com`. Resend recibe un mensaje individual mediante
+su API global y usa la región configurada en el dominio emisor
+(`sa-east-1`).
+
+Procesá las solicitudes de baja que lleguen a Gmail desde **Clientas**,
+desactivando el consentimiento de correo en la ficha antes del próximo
+envío. Cada mensaje incluye una forma de solicitar la baja por correo.
+Procesá también los rebotes definitivos y las quejas que requieran exclusión
+en Supabase, además de las supresiones que aplique Resend.
+
+La tabla `landing_campaign_email_deliveries` conserva el resultado por
+ficha y evita duplicados por ficha y dirección dentro de una campaña.
+Solo la función escribe los intentos. La acción «Reintentar envío» se
+habilita tras un resultado explícitamente reintentable y vuelve a
+comprobar el consentimiento. Si el resultado queda pendiente o sin
+confirmación, buscá el intento en Resend con el identificador
+`campaign_attempt` del historial antes de cualquier decisión operativa.
+La función bloquea reenvíos de intentos sin confirmación.
+
+## Configuración y primer envío controlado
+
+1. Usá un proyecto Supabase de pruebas con datos ficticios y aplicá las
+   migraciones, incluida `landing_campaign_email_deliveries`.
+2. Creá una clave de Resend con permiso de envío para el dominio verificado.
+   Desde **Edge Functions → Secrets** del proyecto de pruebas, guardala
+   como `RESEND_API_KEY`. Supabase inyecta sus propias credenciales de
+   servicio en la función.
+3. Desplegá `send-campaign-email` con la verificación JWT habilitada
+   (`supabase functions deploy send-campaign-email --project-ref <ref-de-pruebas>`).
+   Apuntá una copia del admin al proyecto de pruebas y usá una cuenta
+   administrativa activa.
+4. Registrá una ficha de prueba con una casilla que controles y
+   consentimiento explícito de correo. Creá un borrador identificado como
+   prueba. Seleccioná únicamente esa ficha, confirmá el envío una vez y
+   comprobá el historial, la recepción, el remitente y el Reply-To.
+5. Volvé a abrir el mismo borrador y seleccioná la misma ficha para
+   comprobar que no ofrece otro envío. Verificá también que una ficha de
+   prueba dada de baja no se pueda seleccionar para una campaña solo de
+   correo.
 
 ## Validación local
 
@@ -62,6 +104,7 @@ historial antes de un despliegue por CLI para evitar ejecutar dos veces
 la creación de la tabla.
 
 Aplicá las migraciones sobre una base Supabase descartable. Ejecutá
-`supabase/tests/landing_campaigns.sql` y
-`supabase/tests/landing_clientas.sql` con `psql -v ON_ERROR_STOP=1`, y
+`supabase/tests/landing_campaigns.sql`,
+`supabase/tests/landing_clientas.sql` y
+`supabase/tests/landing_campaign_email_deliveries.sql` con `psql -v ON_ERROR_STOP=1`, y
 `node --test tests/*.test.mjs` desde la raíz.
