@@ -78,15 +78,19 @@
     <div class="shell updates">
       <section class="update" id="promociones" hidden aria-labelledby="titulo-promociones">
         <h2 id="titulo-promociones">Promociones</h2>
-        <div id="contenido-promociones"></div>
+        <div class="update-carousel" hidden>
+          <button class="update-previous" type="button" aria-label="Promoción anterior" aria-controls="contenido-promociones" hidden>‹</button>
+          <div id="contenido-promociones" class="update-track" role="region" aria-label="Publicaciones de Promociones" tabindex="0"></div>
+          <button class="update-next" type="button" aria-label="Siguiente promoción" aria-controls="contenido-promociones" hidden>›</button>
+        </div>
         <a class="text-link" href="https://www.instagram.com/ineditasanjuan/" target="_blank" rel="noopener noreferrer">Consultar por Instagram <span aria-hidden="true">↗</span></a>
       </section>
       <section class="update" id="novedades" aria-labelledby="titulo-novedades">
         <h2 id="titulo-novedades">Novedades</h2>
-        <div class="news-carousel" hidden>
-          <button class="news-previous" type="button" aria-label="Novedad anterior" aria-controls="contenido-novedades" hidden>‹</button>
-          <div id="contenido-novedades" class="news-track" role="region" aria-label="Publicaciones de Novedades" tabindex="0"></div>
-          <button class="news-next" type="button" aria-label="Siguiente novedad" aria-controls="contenido-novedades" hidden>›</button>
+        <div class="update-carousel" hidden>
+          <button class="update-previous" type="button" aria-label="Novedad anterior" aria-controls="contenido-novedades" hidden>‹</button>
+          <div id="contenido-novedades" class="update-track" role="region" aria-label="Publicaciones de Novedades" tabindex="0"></div>
+          <button class="update-next" type="button" aria-label="Siguiente novedad" aria-controls="contenido-novedades" hidden>›</button>
         </div>
         <div id="novedades-instagram">
           <p>Seguí a INÉDITA en Instagram para ver prendas y nuevas combinaciones.</p>

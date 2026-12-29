@@ -1,4 +1,4 @@
-import { renderNewsCarousel } from './news-carousel.js';
+import { renderUpdateCarousel } from './update-carousel.js';
 import { supabaseUrl, supabasePublishableKey } from '../admin/config.js';
 import { isGoogleMapsUrl, isTiendanubeUrl } from './channels.js';
 import { isLandingImagePath } from './image-path.js';
@@ -85,20 +85,21 @@ function renderPromotions(rows, images) {
     if (!isText(row.title, 160) || !isText(row.description, 2000)) continue;
 
     const article = document.createElement('article');
-    article.className = 'promotion';
+    article.className = 'promotion update-item';
     const heading = document.createElement('h3');
     heading.textContent = row.title;
     const description = document.createElement('p');
     description.textContent = row.description;
     const image = publicImage(images, 'promotions', row.image_path, isText(row.image_alt, 250) ? row.image_alt : '');
 
-    article.append(heading, description);
     if (image) article.append(image);
+    article.append(heading, description);
     articles.push(article);
   }
 
-  document.querySelector('#contenido-promociones').replaceChildren(...articles);
-  document.querySelector('#promociones').hidden = articles.length === 0;
+  const section = document.querySelector('#promociones');
+  section.hidden = articles.length === 0;
+  renderUpdateCarousel(section, articles);
 }
 
 function renderNews(rows, images) {
@@ -107,7 +108,7 @@ function renderNews(rows, images) {
     if (!isText(row.title, 160) || !isText(row.description, 2000)) continue;
 
     const article = document.createElement('article');
-    article.className = 'news-item';
+    article.className = 'news-item update-item';
     const heading = document.createElement('h3');
     heading.textContent = row.title;
     const description = document.createElement('p');
@@ -128,7 +129,7 @@ function renderNews(rows, images) {
     }
     articles.push(article);
   }
-  renderNewsCarousel(articles);
+  renderUpdateCarousel(document.querySelector('#novedades'), articles);
   document.querySelector('#novedades-instagram').hidden = articles.length > 0;
 }
 
