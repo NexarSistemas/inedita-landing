@@ -3,7 +3,7 @@ import { imageEntryRepository, withTimeout } from './promotion-data.js';
 
 const table = 'landing_campaigns';
 const emailDeliveries = 'landing_campaign_email_deliveries';
-const deliveryColumns = 'customer_id,email,attempt_id,status,reason,resend_id,updated_at';
+const deliveryColumns = 'customer_id,email,attempt_id,status,reason,resend_id,updated_at,provider_event,provider_event_at,unsubscribed_at';
 const contentColumns = [
   'title', 'description', 'body', 'coupon', 'link_url', 'cta_label', 'cta_url',
   'email_enabled', 'whatsapp_enabled', 'campaign_type', 'source_promotion_id', 'image_path', 'image_alt',
@@ -128,12 +128,12 @@ export function campaignRepository(client) {
       const literal = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const digits = /^\+?[0-9 ().-]+$/u.test(term) ? term.replace(/\D/g, '') : '';
       const pattern = digits ? literal + '|\n[0-9]*' + digits + '[0-9]*$' : literal;
-      return read(client.from('landing_customers').select('id,first_name,last_name,email,phone,subscribed,whatsapp_subscribed')
+      return read(client.from('landing_customers').select('id,first_name,last_name,email,phone,subscribed,whatsapp_subscribed,landing_email_contact_status')
         .filter('search_text', 'imatch', pattern).order('first_name').order('last_name').order('id').limit(25));
     },
     customer(id) {
       return read(client.from('landing_customers')
-        .select('id,email,subscribed,whatsapp_subscribed,phone').eq('id', id).maybeSingle());
+        .select('id,email,subscribed,whatsapp_subscribed,phone,landing_email_contact_status').eq('id', id).maybeSingle());
     },
     emailDelivery(campaignId, customerId) {
       return read(client.from(emailDeliveries).select(deliveryColumns)

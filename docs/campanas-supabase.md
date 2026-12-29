@@ -44,54 +44,82 @@ el envío desde la aplicación.
 2. Revisá la vista previa y la dirección de la ficha. Elegí «Enviar correo»
    y confirmá el título y el correo en el diálogo.
 3. Consultá «Historial de envíos por correo» en el borrador o la campaña
-   archivada. El historial muestra el último resultado por destinataria.
-   «Aceptado por Resend» significa que Resend recibió la solicitud. La
-   entrega y los rebotes se verifican en Resend con el ID que muestra el panel.
+   archivada. El historial muestra el último resultado por destinataria,
+   el ID de Resend y la baja asociada al intento, cuando corresponda.
+   Resend informa la entrega, los rebotes, las demoras, las quejas, los
+   fallos y las supresiones mediante el webhook.
 
-La Edge Function `send-campaign-email` verifica la sesión, la membresía
-activa y el borrador guardado con las políticas RLS existentes. Antes de
-llamar a Resend, vuelve a verificar la revisión de la campaña, la dirección
-confirmada y el consentimiento de correo vigente en Clientas. El envío usa
+`send-campaign-email` verifica la sesión, la membresía activa y el
+borrador con las políticas RLS existentes. Antes del envío vuelve a
+consultar la revisión del borrador, la dirección, la autorización de correo
+y la supresión técnica. El envío usa
 `INÉDITA San Juan <novedades@ineditasanjuan.com.ar>` y dirige las respuestas
-a `ineditasanjuan@gmail.com`. Resend recibe un mensaje individual mediante
-su API global y usa la región configurada en el dominio emisor
+a `ineditasanjuan@gmail.com`. Resend usa la región del dominio emisor
 (`sa-east-1`).
 
-Procesá las solicitudes de baja que lleguen a Gmail desde **Clientas**,
-desactivando el consentimiento de correo en la ficha antes del próximo
-envío. Cada mensaje incluye una forma de solicitar la baja por correo.
-Procesá también los rebotes definitivos y las quejas que requieran exclusión
-en Supabase, además de las supresiones que aplique Resend.
+### Bajas y supresiones
 
-La tabla `landing_campaign_email_deliveries` conserva el resultado por
-ficha y evita duplicados por ficha y dirección dentro de una campaña.
-Solo la función escribe los intentos. La acción «Reintentar envío» se
-habilita tras un resultado explícitamente reintentable y vuelve a
-comprobar el consentimiento. Si el resultado queda pendiente o sin
-confirmación, buscá el intento en Resend con el identificador
-`campaign_attempt` del historial antes de cualquier decisión operativa.
-La función bloquea reenvíos de intentos sin confirmación.
+El enlace del mensaje abre la confirmación de baja en `/baja/`. La interfaz
+de baja del cliente de correo puede enviar un POST sin sesión mediante
+`List-Unsubscribe` y `List-Unsubscribe-Post`. La baja registra fecha, origen
+e intento en el historial de consentimiento y desactiva el permiso de
+correo para la dirección y la autorización con las que se envió. Si la
+clienta otorgó un permiso nuevo, necesitás un enlace asociado a ese permiso
+para retirarlo. Las solicitudes que lleguen por respuesta al correo se
+pueden registrar desde **Clientas**.
+
+Los rebotes confirmados como permanentes, las quejas y las supresiones
+de Resend bloquean esa dirección en futuras campañas. En **Clientas**
+se muestra tanto el estado del permiso como la baja o la supresión.
+Una demora, un fallo de envío o un rebote sin clasificación permanente
+por sí solo no bloquea la dirección. La autorización expresa de correo
+se registra mediante el procedimiento existente.
+
+`landing_campaign_email_deliveries` conserva el resultado por ficha y
+evita duplicados por ficha y dirección dentro de la campaña. «Reintentar
+envío» aparece tras un resultado explícitamente reintentable y vuelve a
+comprobar elegibilidad. Si el resultado queda pendiente o sin confirmación,
+buscá el intento en Resend por `campaign_attempt`. La función bloquea los
+reenvíos en esos estados. Un evento con el ID correspondiente se aplica
+al guardar la respuesta de Resend. Si se perdió la respuesta, un evento que
+traiga la etiqueta de intento y la dirección coincidente puede confirmar
+el envío automáticamente.
+
+La última comprobación ocurre justo antes de llamar a Resend. Una baja o
+supresión que llega cuando esa solicitud ya está en curso surte efecto en
+envíos posteriores. Los mensajes previos al despliegue conservan el enlace
+de baja por correo con el que fueron entregados.
 
 ## Configuración y primer envío controlado
 
-1. Usá un proyecto Supabase de pruebas con datos ficticios y aplicá las
-   migraciones, incluida `landing_campaign_email_deliveries`.
-2. Creá una clave de Resend con permiso de envío para el dominio verificado.
-   Desde **Edge Functions → Secrets** del proyecto de pruebas, guardala
-   como `RESEND_API_KEY`. Supabase inyecta sus propias credenciales de
-   servicio en la función.
-3. Desplegá `send-campaign-email` con la verificación JWT habilitada
-   (`supabase functions deploy send-campaign-email --project-ref <ref-de-pruebas>`).
-   Apuntá una copia del admin al proyecto de pruebas y usá una cuenta
-   administrativa activa.
-4. Registrá una ficha de prueba con una casilla que controles y
-   consentimiento explícito de correo. Creá un borrador identificado como
-   prueba. Seleccioná únicamente esa ficha, confirmá el envío una vez y
-   comprobá el historial, la recepción, el remitente y el Reply-To.
-5. Volvé a abrir el mismo borrador y seleccioná la misma ficha para
-   comprobar que no ofrece otro envío. Verificá también que una ficha de
-   prueba dada de baja no se pueda seleccionar para una campaña solo de
-   correo.
+1. Aplicá las migraciones en un proyecto Supabase descartable con datos
+   ficticios. La nueva migración es
+   `20261229010000_landing_resend_events_and_unsubscribe.sql`.
+2. En **Edge Functions → Secrets**, configurá `RESEND_API_KEY` con la clave
+   de envío para el dominio verificado, `EMAIL_UNSUBSCRIBE_SECRET` con 32
+   bytes aleatorios en Base64 (por ejemplo, `openssl rand -base64 32`) y
+   `EMAIL_UNSUBSCRIBE_PAGE_URL` con la URL HTTPS de `/baja/` del mismo sitio
+   estático que aloja el panel. En pruebas, publicá una copia de `/baja/`
+   y apuntá su `admin/config.js` al Supabase de pruebas. Conservá la clave de
+   baja entre despliegues para que los enlaces emitidos sigan funcionando.
+3. Configurá en Resend un webhook HTTPS en
+   `https://<ref>.supabase.co/functions/v1/resend-webhook` con los eventos
+   `email.delivered`, `email.bounced`, `email.complained`, `email.suppressed`,
+   `email.failed` y `email.delivery_delayed`. Guardá el secreto de firma
+   `whsec_…` del webhook como `RESEND_WEBHOOK_SECRET` en Supabase.
+4. Desplegá `resend-webhook` y `send-campaign-email` usando la configuración
+   de JWT de `supabase/config.toml`. Solo `resend-webhook` tiene la
+   verificación JWT desactivada. La ruta raíz comprueba la firma Svix sobre
+   el cuerpo original y verifica la marca de tiempo. El POST
+   `/resend-webhook/unsubscribe` verifica el token individual. Supabase
+   inyecta las credenciales de servicio en ambas funciones.
+5. Con una cuenta administrativa de pruebas, una ficha ficticia y una
+   casilla que controles o los destinos de prueba de Resend, verificá la
+   entrega, los eventos y los reintentos del webhook. En el mensaje de
+   prueba revisá que ambos encabezados de baja estén cubiertos por DKIM
+   y que el cliente de correo pueda usar la baja en un clic. Probá también
+   el enlace del cuerpo. Confirmá en el panel que la baja bloquea nuevos
+   envíos y que los rebotes definitivos y las quejas suprimen la dirección.
 
 ## Validación local
 
@@ -105,6 +133,7 @@ la creación de la tabla.
 
 Aplicá las migraciones sobre una base Supabase descartable. Ejecutá
 `supabase/tests/landing_campaigns.sql`,
-`supabase/tests/landing_clientas.sql` y
-`supabase/tests/landing_campaign_email_deliveries.sql` con `psql -v ON_ERROR_STOP=1`, y
+`supabase/tests/landing_clientas.sql`,
+`supabase/tests/landing_campaign_email_deliveries.sql` y
+`supabase/tests/landing_resend_events_and_unsubscribe.sql` con `psql -v ON_ERROR_STOP=1`, y
 `node --test tests/*.test.mjs` desde la raíz.
