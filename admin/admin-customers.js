@@ -7,7 +7,7 @@ const columns = [
   'id', 'first_name', 'last_name', 'email', 'phone', 'created_at', 'updated_at',
   'subscribed', 'consent_at', 'consent_source', 'consent_version', 'consent_admin_id',
   'whatsapp_subscribed', 'whatsapp_consent_at', 'whatsapp_consent_source',
-  'whatsapp_consent_version', 'whatsapp_consent_admin_id',
+  'whatsapp_consent_version', 'whatsapp_consent_admin_id', 'landing_email_contact_status',
 ].join(',');
 const formatDate = new Intl.DateTimeFormat('es-AR', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Argentina/San_Juan',
@@ -128,6 +128,15 @@ export function mountCustomers(client, showNotice) {
           + ' · ' + (source === 'landing' ? 'Landing' : 'Panel') + ' · ' + version;
       }
       item.append(consent);
+    }
+    const emailStatus = {
+      suppressed: 'Correo electrónico · Dirección suprimida para envíos',
+      unsubscribed: 'Correo electrónico · Baja solicitada',
+    }[row.landing_email_contact_status];
+    if (emailStatus) {
+      const message = document.createElement('p');
+      message.textContent = emailStatus;
+      item.append(message);
     }
     item.append(actions);
     return item;

@@ -10,9 +10,13 @@ Deno.serve(campaignEmailHandler({
       auth, global: { headers: { Authorization: 'Bearer ' + token } },
     });
   },
-  deliveries() {
-    return createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth })
-      .from('landing_campaign_email_deliveries');
+  database() {
+    return createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth });
   },
+  unsubscribeConfig: () => ({
+    secret: Deno.env.get('EMAIL_UNSUBSCRIBE_SECRET'),
+    page: Deno.env.get('EMAIL_UNSUBSCRIBE_PAGE_URL'),
+    supabaseUrl: url,
+  }),
   apiKey: () => Deno.env.get('RESEND_API_KEY'),
 }));

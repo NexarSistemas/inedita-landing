@@ -9,24 +9,36 @@ const date = new Intl.DateTimeFormat('es-AR', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Argentina/San_Juan',
 });
 const emailStatuses = {
-  pending: 'Intento pendiente de confirmación. Revisá Resend antes de continuar.',
-  accepted: 'Correo aceptado por Resend.',
+  pending: 'Pendiente de confirmación. Revisá Resend antes de continuar.',
+  accepted: 'Aceptado por Resend.',
   retryable: 'Correo no enviado. Podés reintentar tras revisar el motivo.',
   rejected: 'Correo rechazado por Resend.',
   uncertain: 'Envío sin confirmación. Revisá Resend antes de continuar.',
+};
+const providerStatuses = {
+  'email.delivered': 'Entregado.',
+  'email.bounced': 'Rebotado (definitivo).',
+  'email.bounced_temporary': 'Rebotado (temporal o sin clasificación definitiva).',
+  'email.complained': 'Suprimido por queja.',
+  'email.suppressed': 'Suprimido por Resend.',
+  'email.failed': 'Falló la entrega.',
+  'email.delivery_delayed': 'Entrega demorada.',
 };
 const emailErrors = {
   campaign_changed: 'La campaña cambió. Volvé a abrir el borrador guardado.',
   not_subscribed: 'La destinataria ya no tiene autorización vigente por correo.',
   email_changed: 'El correo cambió. Volvé a seleccionar la ficha.',
   duplicate_attempt: 'La campaña ya tiene un intento para esta ficha o dirección. Revisá el historial.',
+  suppressed: 'La dirección está suprimida para envíos de correo.',
+  unsubscribe_unconfigured: 'La baja automática de correo todavía no está configurada.',
   resend_unconfigured: 'El envío por correo todavía no está configurado.',
   unauthenticated: 'La sesión venció. Volvé a iniciar sesión.',
   forbidden: 'Se requiere una cuenta administrativa activa.',
 };
 
 function emailOutcome(row) {
-  return [emailStatuses[row.status], emailErrors[row.reason] ??
+  return [providerStatuses[row.provider_event] ?? emailStatuses[row.status],
+    row.unsubscribed_at && 'Baja solicitada el ' + date.format(new Date(row.unsubscribed_at)) + '.', emailErrors[row.reason] ??
     (/^resend_\d+$/.test(row.reason) ? 'Resend HTTP ' + row.reason.slice(7) + '.' : ''),
   row.resend_id && 'ID de Resend ' + row.resend_id + '.'].filter(Boolean).join(' ');
 }
@@ -135,13 +147,23 @@ export function mountCampaigns(client, showNotice) {
     };
   }
 
+  function emailAllowed(row) {
+    return row?.subscribed && row.landing_email_contact_status !== 'suppressed';
+  }
+
+  function emailPermission(row) {
+    if (row.landing_email_contact_status === 'suppressed') return 'Correo suprimido';
+    if (row.landing_email_contact_status === 'unsubscribed') return 'Baja solicitada';
+    return row.subscribed ? 'Correo autorizado' : 'Correo sin autorización vigente';
+  }
+
   function updateActions() {
     const available = !busy && !preparing && !retryOperation && !validatingImage &&
       fields.whatsapp_enabled.checked && Boolean(whatsappNumber(selected));
     waActions.hidden = !fields.whatsapp_enabled.checked;
     copy.disabled = open.disabled = !available || !waMessage.value;
     download.disabled = !available || !(file || imagePath);
-    emailActions.hidden = !fields.email_enabled.checked || !selected?.subscribed || readOnly;
+    emailActions.hidden = !fields.email_enabled.checked || !emailAllowed(selected) || readOnly;
     const clean = previous?.status === 'draft' && !file && imagePath === (previous.image_path ?? null) &&
       source === previous.source_promotion_id && JSON.stringify(readFields()) === savedFields;
     const canRetry = emailDelivery?.status === 'retryable' && emailDelivery.email === selected?.email;
@@ -194,7 +216,7 @@ export function mountCampaigns(client, showNotice) {
   function renderConsent() {
     const messages = [];
     if (selected && fields.email_enabled.checked) {
-      messages.push(selected.subscribed ? 'Correo autorizado.' : 'Correo sin autorización vigente.');
+      messages.push(emailPermission(selected) + '.');
     }
     if (selected && fields.whatsapp_enabled.checked) {
       messages.push(selected.whatsapp_subscribed
@@ -578,7 +600,7 @@ export function mountCampaigns(client, showNotice) {
   next.addEventListener('click', () => { page += 1; void load(); });
 
   function eligible(row) {
-    return row && ((fields.email_enabled.checked && row.subscribed) ||
+    return row && ((fields.email_enabled.checked && emailAllowed(row)) ||
       (fields.whatsapp_enabled.checked && whatsappNumber(row)));
   }
 
@@ -590,10 +612,10 @@ export function mountCampaigns(client, showNotice) {
     destinations.textContent = [row.email, row.phone].filter(Boolean).join(' · ');
     const badges = document.createElement('div');
     badges.className = 'campaign-badges';
-    for (const [channel, allowed] of [['Correo', row.subscribed], ['WhatsApp', row.whatsapp_subscribed]]) {
+    for (const [channel, allowed] of [['Correo', emailAllowed(row)], ['WhatsApp', row.whatsapp_subscribed]]) {
       const badge = document.createElement('small');
       badge.className = allowed ? 'campaign-granted' : '';
-      badge.textContent = channel + (allowed ? ' autorizado' : ' sin permiso');
+      badge.textContent = channel === 'Correo' ? emailPermission(row) : channel + (allowed ? ' autorizado' : ' sin permiso');
       badges.append(badge);
     }
     details.append(name, destinations, badges);
@@ -683,7 +705,7 @@ export function mountCampaigns(client, showNotice) {
       if (request !== historyVersion) return;
       historyList.replaceChildren(...rows.slice(0, campaignPageSize).map((row) => {
         const item = document.createElement('li');
-        item.textContent = date.format(new Date(row.updated_at)) + ' · ' + row.email + ' · ' + emailOutcome(row) +
+        item.textContent = date.format(new Date(row.provider_event_at ?? row.updated_at)) + ' · ' + row.email + ' · ' + emailOutcome(row) +
           (['pending', 'uncertain'].includes(row.status) ? ' Intento ' + row.attempt_id + '.' : '');
         return item;
       }));
