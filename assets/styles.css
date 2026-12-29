@@ -255,7 +255,7 @@ figcaption span {
 
 .updates {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: clamp(.75rem, 2vw, 1.3rem);
   margin-block: .65rem clamp(2rem, 5vw, 4rem);
@@ -384,7 +384,7 @@ dialog button {
 }
 
 @media (max-width: 700px) {
-  .hero, .updates { grid-template-columns: minmax(0, 1fr); }
+  .hero { grid-template-columns: minmax(0, 1fr); }
   .hero-photo { height: min(103vw, 480px); min-height: 0; }
   .copy { padding: 1.5rem; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -403,7 +403,6 @@ dialog button {
 }
 
 #promociones[hidden] { display: none; }
-#promociones[hidden] + #novedades { grid-column: 1 / -1; }
 
 [data-landing-content], .promotion, .news-item, .store-product { overflow-wrap: anywhere; }
 [data-landing-content], .promotion p, .news-item p { white-space: pre-line; }
