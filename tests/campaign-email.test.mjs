@@ -17,7 +17,7 @@ function fixture() {
       status: 'draft', email_enabled: true, updated_at: campaignUpdatedAt,
     },
     provider: () => Response.json({ id: 'resend-test-id' }),
-    sends: [], rows: [],
+    sends: [], rows: [], unsubscribeSecret: Buffer.alloc(32, 7).toString('base64'),
   };
   const client = {
     auth: { getUser: async () => ({ data: { user: state.signedIn ? { id: 'admin' } : null } }) },
@@ -53,7 +53,6 @@ function fixture() {
       const filters = {};
       const write = async () => {
         const row = state.rows.find((item) => Object.entries(filters).every(([key, value]) => item[key] === value));
-        if (values.status !== 'pending' && state.failRecording) return { error: { code: 'TEST' } };
         if (row) Object.assign(row, values);
         return { data: row ?? null };
       };
@@ -66,7 +65,32 @@ function fixture() {
     },
   });
   const handle = campaignEmailHandler({
-    userClient: () => client, deliveries, apiKey: () => state.key,
+    userClient: () => client,
+    database: () => ({
+      from(name) {
+        assert.equal(name, 'landing_campaign_email_deliveries');
+        return deliveries();
+      },
+      async rpc(name, values) {
+        if (name === 'landing_campaign_email_block') {
+          const customer = state.customer;
+          if (!customer?.subscribed || customer.email !== values.p_email ||
+              customer.consent_at !== values.p_consent_at) return { data: 'not_subscribed' };
+          return { data: state.suppressed ? 'suppressed' : null };
+        }
+        assert.equal(name, 'landing_finish_campaign_email');
+        if (state.failRecording) return { error: { code: 'TEST' } };
+        const row = state.rows.find((item) => item.attempt_id === values.p_attempt_id);
+        if (row?.status === 'pending') {
+          Object.assign(row, { status: values.p_status, reason: values.p_reason, resend_id: values.p_resend_id });
+        }
+        return { data: row };
+      },
+    }),
+    apiKey: () => state.key,
+    unsubscribeConfig: () => ({
+      secret: state.unsubscribeSecret, page: 'https://landing.example.test/baja/', supabaseUrl: 'https://edge.example.test',
+    }),
     fetcher: async (url, options) => {
       state.sends.push({ url, ...options, body: JSON.parse(options.body) });
       return state.provider();
@@ -140,7 +164,12 @@ test('uses the fixed sender, Reply-To, confirmed address and stored campaign con
   assert.equal(sent.body.reply_to, 'ineditasanjuan@gmail.com');
   assert.deepEqual(sent.body.to, [expectedEmail]);
   assert.equal(sent.body.subject, state.campaign.title);
-  assert.match(sent.body.headers['List-Unsubscribe'], /^<mailto:ineditasanjuan@gmail\.com/);
+  const oneClick = new URL(sent.body.headers['List-Unsubscribe'].slice(1, -1));
+  assert.equal(oneClick.origin + oneClick.pathname, 'https://edge.example.test/functions/v1/resend-webhook/unsubscribe');
+  assert.equal(sent.body.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+  const page = 'https://landing.example.test/baja/#' + oneClick.searchParams.get('token');
+  assert.ok(sent.body.html.includes(page));
+  assert.ok(sent.body.text.includes(page));
   assert.match(sent.body.html, /&lt;script&gt;.*&lt;\/script&gt;/);
   assert.match(sent.body.html, /a=1&amp;b=2/);
   assert.doesNotMatch(sent.body.html, /javascript:/);
@@ -199,4 +228,33 @@ test('does not reserve without configuration or resend when recording the provid
   assert.equal(state.rows[0].status, 'pending');
   assert.equal((await request()).code, 'duplicate_attempt');
   assert.equal(state.sends.length, 1);
+});
+
+test('suppression blocks both a new send and a retry without changing consent', async () => {
+  const { state, request } = fixture();
+  state.suppressed = true;
+  assert.equal((await request()).code, 'suppressed');
+  assert.deepEqual(state.rows, []);
+  assert.equal(state.customer.subscribed, true);
+  assert.equal(state.customer.whatsapp_subscribed, true);
+  state.suppressed = false;
+  state.provider = () => new Response(null, { status: 429 });
+  const first = await request();
+  assert.equal(first.status, 'retryable');
+  state.suppressed = true;
+  assert.equal((await request({ retryAttemptId: first.attempt_id })).code, 'suppressed');
+  assert.equal(state.sends.length, 1);
+});
+
+test('blocks a suppression recorded during reservation and requires signing configuration', async () => {
+  const { state, request } = fixture();
+  const secret = state.unsubscribeSecret;
+  state.unsubscribeSecret = 'wrong format';
+  assert.equal((await request()).code, 'unsubscribe_unconfigured');
+  assert.deepEqual(state.rows, []);
+  state.unsubscribeSecret = secret;
+  state.afterClaim = () => { state.suppressed = true; };
+  const result = await request();
+  assert.equal(result.reason, 'suppressed');
+  assert.deepEqual(state.sends, []);
 });

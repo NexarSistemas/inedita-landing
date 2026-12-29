@@ -1,8 +1,8 @@
+import { signUnsubscribe, uuid } from '../_shared/resend-security.js';
+
 const from = 'INÉDITA San Juan <novedades@ineditasanjuan.com.ar>';
 const replyTo = 'ineditasanjuan@gmail.com';
-const unsubscribe = 'mailto:' + replyTo + '?subject=Baja%20de%20correos%20de%20IN%C3%89DITA';
-const footer = 'Para dejar de recibir estos correos, respondé a este mensaje y solicitá la baja.';
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const footer = 'Podés dejar de recibir los correos de INÉDITA desde este enlace:';
 const address = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const imagePath = /^(campaigns|promotions)\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
 const cors = {
@@ -30,7 +30,7 @@ function httpsLink(value) {
   }
 }
 
-function emailPayload(client, campaign, email, attemptId) {
+function emailPayload(client, campaign, email, attemptId, unsubscribe) {
   const { title, description, body, coupon, link_url, cta_label, cta_url, image_path, image_alt } = campaign;
   const paragraphs = [description, body, coupon && 'Cupón: ' + coupon].filter(Boolean);
   const link = httpsLink(link_url);
@@ -45,13 +45,16 @@ function emailPayload(client, campaign, email, attemptId) {
     ...paragraphs.map((part) => '<p>' + escapeHtml(part).replace(/\r?\n/g, '<br>') + '</p>'),
     link && '<p>' + anchor(link, link) + '</p>',
     cta && cta_label && '<p>' + anchor(cta, cta_label) + '</p>',
-    '<p>' + footer + ' ' + anchor(unsubscribe, 'Solicitar la baja') + '</p></body></html>',
+    '<p>' + footer + ' ' + anchor(unsubscribe.page, 'Solicitar la baja') + '</p></body></html>',
   ].filter(Boolean).join('\n');
   return {
     from, reply_to: replyTo, to: [email], subject: title.replace(/\p{Cc}+/gu, ' ').trim(),
-    html, text: [title, ...paragraphs, link, cta && cta_label && cta_label + ': ' + cta, footer]
+    html, text: [title, ...paragraphs, link, cta && cta_label && cta_label + ': ' + cta, footer + ' ' + unsubscribe.page]
       .filter(Boolean).join('\n\n'),
-    headers: { 'List-Unsubscribe': '<' + unsubscribe + '>' },
+    headers: {
+      'List-Unsubscribe': '<' + unsubscribe.endpoint + '>',
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
     tags: [{ name: 'campaign_attempt', value: attemptId }],
   };
 }
@@ -69,7 +72,7 @@ async function inspect(client, input) {
       campaign.data.updated_at !== input.campaignUpdatedAt) return { problem: 'campaign_changed' };
   if (customer.data?.subscribed !== true || !customer.data.consent_at) return { problem: 'not_subscribed' };
   if (customer.data.email !== input.expectedEmail) return { problem: 'email_changed' };
-  return { campaign: campaign.data, email: customer.data.email };
+  return { campaign: campaign.data, email: customer.data.email, consentAt: customer.data.consent_at };
 }
 
 async function send(fetcher, apiKey, attemptId, payload) {
@@ -102,7 +105,7 @@ async function send(fetcher, apiKey, attemptId, payload) {
   return { status: 'uncertain', reason: 'resend_unconfirmed' };
 }
 
-export function campaignEmailHandler({ userClient, deliveries, apiKey, fetcher = fetch }) {
+export function campaignEmailHandler({ userClient, database, apiKey, unsubscribeConfig, fetcher = fetch }) {
   return async (request) => {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (request.method !== 'POST') return response(405, { code: 'method_not_allowed' });
@@ -132,26 +135,54 @@ export function campaignEmailHandler({ userClient, deliveries, apiKey, fetcher =
       if (!key) return response(503, { code: 'resend_unconfigured' });
 
       const attemptId = crypto.randomUUID();
+      const config = unsubscribeConfig();
+      if (!config.secret || !httpsLink(config.page) || !httpsLink(config.supabaseUrl)) {
+        return response(503, { code: 'unsubscribe_unconfigured' });
+      }
+      const unsubscribeToken = await signUnsubscribe(attemptId, config.secret).catch(() => null);
+      if (!unsubscribeToken) return response(503, { code: 'unsubscribe_unconfigured' });
+      const page = new URL(config.page);
+      page.hash = unsubscribeToken;
+      const endpoint = new URL('/functions/v1/resend-webhook/unsubscribe', config.supabaseUrl);
+      endpoint.searchParams.set('token', unsubscribeToken);
+      const unsubscribe = { page: page.href, endpoint: endpoint.href };
+      const store = database();
+      const deliveries = store.from('landing_campaign_email_deliveries');
+      const eligibility = async () => {
+        const { data, error } = await store.rpc('landing_campaign_email_block', {
+          p_email: first.email, p_customer_id: input.customerId, p_consent_at: first.consentAt,
+        });
+        if (error) throw new Error('Unable to verify email eligibility');
+        return data;
+      };
+
+      const blocked = await eligibility();
+      if (blocked) return response(409, { code: blocked });
+
       const recipient = { campaign_id: input.campaignId, customer_id: input.customerId, email: first.email };
-      const pending = { attempt_id: attemptId, status: 'pending', reason: null };
+      const pending = { attempt_id: attemptId, status: 'pending', reason: null, email_consent_at: first.consentAt };
       const claim = input.retryAttemptId
-        ? await deliveries().update(pending).match(recipient)
+        ? await deliveries.update(pending).match(recipient)
           .eq('status', 'retryable').eq('attempt_id', input.retryAttemptId).select('attempt_id').maybeSingle()
-        : await deliveries().insert({ ...recipient, ...pending }).select('attempt_id').single();
+        : await deliveries.insert({ ...recipient, ...pending }).select('attempt_id').single();
       if (claim.error?.code === '23505' || (!claim.error && !claim.data)) {
         return response(409, { code: 'duplicate_attempt' });
       }
       if (claim.error) throw new Error('Unable to reserve delivery');
 
-      // Volver a consultar con el JWT y RLS después de reservar el intento.
+      // Comprobar el borrador y volver a verificar autorización y supresión antes de la llamada externa.
       const current = await inspect(client, input);
-      const outcome = current.problem ? { status: 'retryable', reason: current.problem }
-        : await send(fetcher, key, attemptId, emailPayload(client, current.campaign, current.email, attemptId));
-      const saved = await deliveries().update(outcome).match(recipient)
-        .eq('attempt_id', attemptId).eq('status', 'pending').select('attempt_id').single();
-      if (saved.error) throw new Error('Unable to record delivery');
+      const problem = current.problem ?? await eligibility();
+      const outcome = problem ? { status: 'retryable', reason: problem }
+        : await send(fetcher, key, attemptId, emailPayload(client, current.campaign, current.email, attemptId, unsubscribe));
 
-      return response(200, { ...outcome, attempt_id: attemptId });
+      const { data: saved, error } = await store.rpc('landing_finish_campaign_email', {
+        p_attempt_id: attemptId, p_status: outcome.status, p_reason: outcome.reason ?? null,
+        p_resend_id: outcome.resend_id ?? null,
+      });
+      if (error || !saved) throw new Error('Unable to record delivery');
+
+      return response(200, saved);
     } catch {
       return response(500, { code: 'operation_unconfirmed' });
     }
