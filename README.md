@@ -2,7 +2,7 @@
 
 Landing de indumentaria basada en la demo original de INÉDITA. Las fotografías y el logo se extrajeron del HTML de referencia en sus formatos originales.
 
-La demo mantiene `noindex,nofollow`. Mantener esta directiva hasta recibir autorización comercial.
+El sitemap incluye únicamente la portada pública. Las páginas de administración, desuscripción y error conservan su directiva `noindex` en HTML. `robots.txt` permite rastrearlas para que los buscadores puedan leer esa directiva.
 
 ## Vista local
 

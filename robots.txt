@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# El rastreo de las páginas excluidas permite que se lea su directiva noindex.
+Sitemap: https://ineditasanjuan.com.ar/sitemap.xml
