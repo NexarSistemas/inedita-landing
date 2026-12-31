@@ -69,7 +69,10 @@ function renderText(rows) {
   const values = new Map(rows.map(({ content_key, value }) => [content_key, value]));
   for (const element of document.querySelectorAll('[data-landing-content]')) {
     const value = values.get(element.dataset.landingContent);
-    if (isText(value, 2000)) element.textContent = value;
+    if (element.dataset.landingContent === 'location_note') {
+      element.hidden = !isText(value, 2000);
+      element.textContent = element.hidden ? '' : value;
+    } else if (isText(value, 2000)) element.textContent = value;
   }
 
   const directions = document.querySelector('#como-llegar');
